@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAtUtc": "2026-11-28T03:55:49.551Z",
+  "generatedAtUtc": "2026-11-28T13:00:41.814Z",
   "source": "paper-data/historical-data/binance",
   "purpose": "Research-only signal-count sensitivity; not a production strategy change or profitability test.",
   "noProductionRuleChanges": true,
@@ -13,180 +13,180 @@
   "results": [
     {
       "symbol": "BTCUSDT",
-      "evaluatedHourlyBars": 9508,
+      "evaluatedHourlyBars": 9517,
       "modes": {
         "strictBoth": {
           "BUY": 15,
-          "SELL": 237,
-          "WAIT": 9256,
+          "SELL": 242,
+          "WAIT": 9260,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 153,
-          "SELL": 363,
-          "WAIT": 8992,
+          "SELL": 368,
+          "WAIT": 8996,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 25,
-          "SELL": 287,
-          "WAIT": 9196,
+          "SELL": 292,
+          "WAIT": 9200,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 163,
-          "SELL": 413,
-          "WAIT": 8932,
+          "SELL": 418,
+          "WAIT": 8936,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "ETHUSDT",
-      "evaluatedHourlyBars": 9508,
+      "evaluatedHourlyBars": 9517,
       "modes": {
         "strictBoth": {
           "BUY": 58,
-          "SELL": 237,
-          "WAIT": 9213,
+          "SELL": 243,
+          "WAIT": 9216,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 242,
-          "SELL": 414,
-          "WAIT": 8852,
+          "SELL": 420,
+          "WAIT": 8855,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 60,
-          "SELL": 269,
-          "WAIT": 9179,
+          "SELL": 275,
+          "WAIT": 9182,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 244,
-          "SELL": 446,
-          "WAIT": 8818,
+          "SELL": 452,
+          "WAIT": 8821,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "SOLUSDT",
-      "evaluatedHourlyBars": 9508,
+      "evaluatedHourlyBars": 9517,
       "modes": {
         "strictBoth": {
           "BUY": 41,
           "SELL": 289,
-          "WAIT": 9178,
+          "WAIT": 9187,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 154,
           "SELL": 497,
-          "WAIT": 8857,
+          "WAIT": 8866,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 43,
-          "SELL": 314,
-          "WAIT": 9151,
+          "SELL": 319,
+          "WAIT": 9155,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 156,
-          "SELL": 522,
-          "WAIT": 8830,
+          "SELL": 527,
+          "WAIT": 8834,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "BNBUSDT",
-      "evaluatedHourlyBars": 9508,
+      "evaluatedHourlyBars": 9517,
       "modes": {
         "strictBoth": {
           "BUY": 55,
           "SELL": 162,
-          "WAIT": 9291,
+          "WAIT": 9300,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 158,
           "SELL": 344,
-          "WAIT": 9006,
+          "WAIT": 9015,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 78,
-          "SELL": 186,
-          "WAIT": 9244,
+          "SELL": 193,
+          "WAIT": 9246,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 181,
-          "SELL": 368,
-          "WAIT": 8959,
+          "SELL": 375,
+          "WAIT": 8961,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "XRPUSDT",
-      "evaluatedHourlyBars": 9508,
+      "evaluatedHourlyBars": 9517,
       "modes": {
         "strictBoth": {
           "BUY": 4,
           "SELL": 434,
-          "WAIT": 9070,
+          "WAIT": 9079,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 119,
           "SELL": 474,
-          "WAIT": 8915,
+          "WAIT": 8924,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 4,
           "SELL": 485,
-          "WAIT": 9019,
+          "WAIT": 9028,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 119,
           "SELL": 525,
-          "WAIT": 8864,
+          "WAIT": 8873,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "DOGEUSDT",
-      "evaluatedHourlyBars": 9508,
+      "evaluatedHourlyBars": 9517,
       "modes": {
         "strictBoth": {
           "BUY": 0,
           "SELL": 517,
-          "WAIT": 8991,
+          "WAIT": 9000,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 124,
           "SELL": 533,
-          "WAIT": 8851,
+          "WAIT": 8860,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 0,
           "SELL": 571,
-          "WAIT": 8937,
+          "WAIT": 8946,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 124,
           "SELL": 587,
-          "WAIT": 8797,
+          "WAIT": 8806,
           "CONFLICT": 0
         }
       }
@@ -195,26 +195,26 @@
   "totals": {
     "strictBoth": {
       "BUY": 173,
-      "SELL": 1876,
-      "WAIT": 54999,
+      "SELL": 1887,
+      "WAIT": 55042,
       "CONFLICT": 0
     },
     "fourHourOnly": {
       "BUY": 950,
-      "SELL": 2625,
-      "WAIT": 53473,
+      "SELL": 2636,
+      "WAIT": 53516,
       "CONFLICT": 0
     },
     "dailyOnly": {
       "BUY": 210,
-      "SELL": 2112,
-      "WAIT": 54726,
+      "SELL": 2135,
+      "WAIT": 54757,
       "CONFLICT": 0
     },
     "eitherHigher": {
       "BUY": 987,
-      "SELL": 2861,
-      "WAIT": 53200,
+      "SELL": 2884,
+      "WAIT": 53231,
       "CONFLICT": 0
     }
   }
