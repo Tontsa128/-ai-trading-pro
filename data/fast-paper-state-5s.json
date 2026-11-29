@@ -2028,8 +2028,24 @@
       "equity": 1000,
       "realizedPnl": 0,
       "openPositions": 0
+    },
+    {
+      "at": "2026-11-29T01:41:54.937Z",
+      "endedAt": "2026-11-29T01:45:24.938Z",
+      "intervalSeconds": 5,
+      "trades": 0,
+      "errors": 0,
+      "websocketMessages": 28183,
+      "websocketTradeMessages": 4614,
+      "websocketEndpointsTried": [
+        "wss://data-stream.binance.vision:443"
+      ],
+      "source": "Binance public Spot trade WebSocket + REST bid/ask monitoring",
+      "equity": 1000,
+      "realizedPnl": 0,
+      "openPositions": 0
     }
   ],
-  "lastSessionAt": "2026-11-28T20:48:39.919Z",
+  "lastSessionAt": "2026-11-29T01:45:24.938Z",
   "pendingExamples": {}
 }
