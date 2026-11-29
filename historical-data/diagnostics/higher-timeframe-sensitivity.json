@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAtUtc": "2026-11-29T02:05:35.419Z",
+  "generatedAtUtc": "2026-11-29T10:24:10.394Z",
   "source": "paper-data/historical-data/binance",
   "purpose": "Research-only signal-count sensitivity; not a production strategy change or profitability test.",
   "noProductionRuleChanges": true,
@@ -13,180 +13,180 @@
   "results": [
     {
       "symbol": "BTCUSDT",
-      "evaluatedHourlyBars": 9531,
+      "evaluatedHourlyBars": 9539,
       "modes": {
         "strictBoth": {
           "BUY": 15,
           "SELL": 244,
-          "WAIT": 9272,
+          "WAIT": 9280,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 153,
           "SELL": 370,
-          "WAIT": 9008,
+          "WAIT": 9016,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 25,
           "SELL": 294,
-          "WAIT": 9212,
+          "WAIT": 9220,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 163,
           "SELL": 420,
-          "WAIT": 8948,
+          "WAIT": 8956,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "ETHUSDT",
-      "evaluatedHourlyBars": 9531,
+      "evaluatedHourlyBars": 9539,
       "modes": {
         "strictBoth": {
           "BUY": 58,
           "SELL": 245,
-          "WAIT": 9228,
+          "WAIT": 9236,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 242,
           "SELL": 422,
-          "WAIT": 8867,
+          "WAIT": 8875,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 60,
           "SELL": 277,
-          "WAIT": 9194,
+          "WAIT": 9202,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 244,
           "SELL": 454,
-          "WAIT": 8833,
-          "CONFLICT": 0
-        }
-      }
-    },
-    {
-      "symbol": "SOLUSDT",
-      "evaluatedHourlyBars": 9531,
-      "modes": {
-        "strictBoth": {
-          "BUY": 41,
-          "SELL": 289,
-          "WAIT": 9201,
-          "CONFLICT": 0
-        },
-        "fourHourOnly": {
-          "BUY": 154,
-          "SELL": 497,
-          "WAIT": 8880,
-          "CONFLICT": 0
-        },
-        "dailyOnly": {
-          "BUY": 43,
-          "SELL": 326,
-          "WAIT": 9162,
-          "CONFLICT": 0
-        },
-        "eitherHigher": {
-          "BUY": 156,
-          "SELL": 534,
           "WAIT": 8841,
           "CONFLICT": 0
         }
       }
     },
     {
+      "symbol": "SOLUSDT",
+      "evaluatedHourlyBars": 9539,
+      "modes": {
+        "strictBoth": {
+          "BUY": 41,
+          "SELL": 289,
+          "WAIT": 9209,
+          "CONFLICT": 0
+        },
+        "fourHourOnly": {
+          "BUY": 154,
+          "SELL": 497,
+          "WAIT": 8888,
+          "CONFLICT": 0
+        },
+        "dailyOnly": {
+          "BUY": 43,
+          "SELL": 326,
+          "WAIT": 9170,
+          "CONFLICT": 0
+        },
+        "eitherHigher": {
+          "BUY": 156,
+          "SELL": 534,
+          "WAIT": 8849,
+          "CONFLICT": 0
+        }
+      }
+    },
+    {
       "symbol": "BNBUSDT",
-      "evaluatedHourlyBars": 9531,
+      "evaluatedHourlyBars": 9539,
       "modes": {
         "strictBoth": {
           "BUY": 55,
           "SELL": 162,
-          "WAIT": 9314,
+          "WAIT": 9322,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 158,
           "SELL": 344,
-          "WAIT": 9029,
+          "WAIT": 9037,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 78,
           "SELL": 196,
-          "WAIT": 9257,
+          "WAIT": 9265,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 181,
           "SELL": 378,
-          "WAIT": 8972,
+          "WAIT": 8980,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "XRPUSDT",
-      "evaluatedHourlyBars": 9531,
+      "evaluatedHourlyBars": 9539,
       "modes": {
         "strictBoth": {
           "BUY": 4,
           "SELL": 434,
-          "WAIT": 9093,
+          "WAIT": 9101,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 119,
           "SELL": 474,
-          "WAIT": 8938,
+          "WAIT": 8946,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 4,
           "SELL": 490,
-          "WAIT": 9037,
+          "WAIT": 9045,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 119,
           "SELL": 530,
-          "WAIT": 8882,
+          "WAIT": 8890,
           "CONFLICT": 0
         }
       }
     },
     {
       "symbol": "DOGEUSDT",
-      "evaluatedHourlyBars": 9531,
+      "evaluatedHourlyBars": 9539,
       "modes": {
         "strictBoth": {
           "BUY": 0,
           "SELL": 517,
-          "WAIT": 9014,
+          "WAIT": 9022,
           "CONFLICT": 0
         },
         "fourHourOnly": {
           "BUY": 124,
           "SELL": 533,
-          "WAIT": 8874,
+          "WAIT": 8882,
           "CONFLICT": 0
         },
         "dailyOnly": {
           "BUY": 0,
-          "SELL": 572,
-          "WAIT": 8959,
+          "SELL": 573,
+          "WAIT": 8966,
           "CONFLICT": 0
         },
         "eitherHigher": {
           "BUY": 124,
-          "SELL": 588,
-          "WAIT": 8819,
+          "SELL": 589,
+          "WAIT": 8826,
           "CONFLICT": 0
         }
       }
@@ -196,25 +196,25 @@
     "strictBoth": {
       "BUY": 173,
       "SELL": 1891,
-      "WAIT": 55122,
+      "WAIT": 55170,
       "CONFLICT": 0
     },
     "fourHourOnly": {
       "BUY": 950,
       "SELL": 2640,
-      "WAIT": 53596,
+      "WAIT": 53644,
       "CONFLICT": 0
     },
     "dailyOnly": {
       "BUY": 210,
-      "SELL": 2155,
-      "WAIT": 54821,
+      "SELL": 2156,
+      "WAIT": 54868,
       "CONFLICT": 0
     },
     "eitherHigher": {
       "BUY": 987,
-      "SELL": 2904,
-      "WAIT": 53295,
+      "SELL": 2905,
+      "WAIT": 53342,
       "CONFLICT": 0
     }
   }
