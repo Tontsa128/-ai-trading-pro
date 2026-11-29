@@ -1578,23 +1578,34 @@
       "equity": 1000,
       "realizedPnl": 0,
       "closedTrades": 0
+    },
+    {
+      "at": "2026-11-29T13:30:31.908Z",
+      "errors": 0,
+      "signals": {
+        "SELL": 5,
+        "WAIT": 1
+      },
+      "equity": 1000,
+      "realizedPnl": 0,
+      "closedTrades": 0
     }
   ],
-  "lastCycleAt": "2026-11-28T21:47:38.832Z",
+  "lastCycleAt": "2026-11-29T13:30:31.908Z",
   "lastCandleTimeBySymbol": {
-    "BTCUSDT": 1795899599999,
-    "ETHUSDT": 1795899599999,
-    "SOLUSDT": 1795899599999,
-    "BNBUSDT": 1795899599999,
-    "XRPUSDT": 1795899599999,
-    "DOGEUSDT": 1795899599999
+    "BTCUSDT": 1795957199999,
+    "ETHUSDT": 1795957199999,
+    "SOLUSDT": 1795957199999,
+    "BNBUSDT": 1795957199999,
+    "XRPUSDT": 1795957199999,
+    "DOGEUSDT": 1795957199999
   },
   "stats": {
-    "cycles": 155,
+    "cycles": 156,
     "signals": {
       "BUY": 0,
-      "SELL": 33,
-      "WAIT": 896
+      "SELL": 38,
+      "WAIT": 897
     },
     "errors": 1
   }

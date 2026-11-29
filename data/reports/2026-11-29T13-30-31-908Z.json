@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "mode": "paper",
+  "cycleStartedAt": "2026-11-29T13:30:31.908Z",
+  "cycleHours": 2,
+  "source": "Binance public Spot API",
+  "symbols": [
+    {
+      "symbol": "BTCUSDT",
+      "price": 59974.58,
+      "change24hPct": 1.264,
+      "spreadPct": 0.000016682783629279966,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-11-29T12:59:59.999Z",
+      "newClosedCandles": 16,
+      "signal": "SELL",
+      "trendBias": "bear",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [],
+      "supportDistanceAtr": 2.014,
+      "resistanceDistanceAtr": 2.656,
+      "passed": 14,
+      "total": 14,
+      "indicators": {
+        "rsi": 42.62408865457247,
+        "adx": 32.36551988493786,
+        "atr": 360.3891608750484,
+        "atrPct": 0.6112154987391154,
+        "ema9": 59015.81434809144,
+        "ema21": 59207.95736281027,
+        "ema50": 59572.79670586969,
+        "ema200": 60685.09623679798,
+        "macdHist": -18.89629823930065,
+        "volumeRatio": 2.081120224672654
+      },
+      "action": "NO_ACTION",
+      "reason": "Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.",
+      "position": null
+    },
+    {
+      "symbol": "ETHUSDT",
+      "price": 1657.16,
+      "change24hPct": 0.679,
+      "spreadPct": 0.0006034948386098439,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-11-29T12:59:59.999Z",
+      "newClosedCandles": 16,
+      "signal": "SELL",
+      "trendBias": "bear",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [],
+      "supportDistanceAtr": 2.427,
+      "resistanceDistanceAtr": 2.124,
+      "passed": 14,
+      "total": 14,
+      "indicators": {
+        "rsi": 43.359910478881666,
+        "adx": 35.39593263614371,
+        "atr": 12.859084257491661,
+        "atrPct": 0.7867578043544982,
+        "ema9": 1634.963576615321,
+        "ema21": 1641.4267904610042,
+        "ema50": 1655.2356109710274,
+        "ema200": 1696.754789822339,
+        "macdHist": -0.38221617527019625,
+        "volumeRatio": 2.0238346539313046
+      },
+      "action": "NO_ACTION",
+      "reason": "Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.",
+      "position": null
+    },
+    {
+      "symbol": "SOLUSDT",
+      "price": 71.86,
+      "change24hPct": 1.641,
+      "spreadPct": 0.013920790700918933,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-11-29T12:59:59.999Z",
+      "newClosedCandles": 16,
+      "signal": "WAIT",
+      "trendBias": "bear",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [
+        "MACD-histogrammi +0.030840; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
+        "RSI 32–50 (ei ylikuumentunut)"
+      ],
+      "supportDistanceAtr": 2.494,
+      "resistanceDistanceAtr": 1.546,
+      "passed": 12,
+      "total": 14,
+      "indicators": {
+        "rsi": 50.849673616579615,
+        "adx": 28.13422873505566,
+        "atr": 0.6014160733572217,
+        "atrPct": 0.8516228736295973,
+        "ema9": 70.27758126009402,
+        "ema21": 70.45496670726772,
+        "ema50": 70.81616040043208,
+        "ema200": 71.37723702154719,
+        "macdHist": 0.030840478481910016,
+        "volumeRatio": 0.8749151083444889
+      },
+      "action": "NO_ACTION",
+      "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
+      "position": null
+    },
+    {
+      "symbol": "BNBUSDT",
+      "price": 555.3,
+      "change24hPct": 0.843,
+      "spreadPct": 0.0018013960819618833,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-11-29T12:59:59.999Z",
+      "newClosedCandles": 16,
+      "signal": "SELL",
+      "trendBias": "bear",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [],
+      "supportDistanceAtr": 2.316,
+      "resistanceDistanceAtr": 2.282,
+      "passed": 14,
+      "total": 14,
+      "indicators": {
+        "rsi": 43.199695837102446,
+        "adx": 25.48215104836459,
+        "atr": 3.0057194966240837,
+        "atrPct": 0.5490500322636422,
+        "ema9": 547.7310095102861,
+        "ema21": 549.4632664133256,
+        "ema50": 551.4515585059276,
+        "ema200": 558.1231659371967,
+        "macdHist": -0.4246958308775719,
+        "volumeRatio": 1.2134449798038562
+      },
+      "action": "NO_ACTION",
+      "reason": "Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.",
+      "position": null
+    },
+    {
+      "symbol": "XRPUSDT",
+      "price": 0.946,
+      "change24hPct": 0.767,
+      "spreadPct": 0.010571383265499126,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-11-29T12:59:59.999Z",
+      "newClosedCandles": 16,
+      "signal": "SELL",
+      "trendBias": "bear",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [],
+      "supportDistanceAtr": 1.791,
+      "resistanceDistanceAtr": 3.71,
+      "passed": 14,
+      "total": 14,
+      "indicators": {
+        "rsi": 39.537078678645,
+        "adx": 34.1825955062133,
+        "atr": 0.006253938316874949,
+        "atrPct": 0.675371308517813,
+        "ema9": 0.9269751340285164,
+        "ema21": 0.9322036559142621,
+        "ema50": 0.9389351796702634,
+        "ema200": 0.9454299789245695,
+        "macdHist": -0.0007838430550034759,
+        "volumeRatio": 0.8323165317359013
+      },
+      "action": "NO_ACTION",
+      "reason": "Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.",
+      "position": null
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "price": 0.05757,
+      "change24hPct": 1.912,
+      "spreadPct": 0.017371666811435874,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-11-29T12:59:59.999Z",
+      "newClosedCandles": 16,
+      "signal": "SELL",
+      "trendBias": "bear",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [],
+      "supportDistanceAtr": 2.096,
+      "resistanceDistanceAtr": 2.232,
+      "passed": 14,
+      "total": 14,
+      "indicators": {
+        "rsi": 46.03246927088274,
+        "adx": 35.102800510476506,
+        "atr": 0.0004436176374800911,
+        "atrPct": 0.7885133975828139,
+        "ema9": 0.05616801957177138,
+        "ema21": 0.05637047438845371,
+        "ema50": 0.05664937436300469,
+        "ema200": 0.05685568810980987,
+        "macdHist": -0.000007297485294626528,
+        "volumeRatio": 1.1110753291379418
+      },
+      "action": "NO_ACTION",
+      "reason": "Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.",
+      "position": null
+    }
+  ],
+  "errors": [],
+  "newTrades": [],
+  "portfolio": {
+    "initialCash": 1000,
+    "cash": 1000,
+    "equity": 1000,
+    "realizedPnl": 0,
+    "openPositions": 0,
+    "positions": {}
+  },
+  "notes": [
+    "Simulated paper trades only; no real exchange orders.",
+    "One decision per two-hour scheduled run, using 1h candles and 4h/1d confirmations.",
+    "Stops and targets are checked against every newly closed hourly candle since the previous successful cycle; if stop and target touch in the same candle, stop is assumed first. Intracandle fills remain approximate.",
+    "No automatic parameter tuning; strategy changes require out-of-sample validation."
+  ]
+}
