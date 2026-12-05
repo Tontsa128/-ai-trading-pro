@@ -3,17 +3,37 @@
   "mode": "paper",
   "intervalSeconds": 5,
   "initialCash": 1000,
-  "cash": 900,
+  "cash": 695.319220996416,
   "positions": {
+    "BNBUSDT": {
+      "qty": 0.23855305492770418,
+      "entry": 415.94786999999997,
+      "entryTime": "2026-12-05T13:42:05.164Z",
+      "costBasis": 99.32486071425072,
+      "entryFee": 0.09922563507917155,
+      "stop": 414.28407852,
+      "target": 418.65153115499993,
+      "lastPrice": 415.61
+    },
+    "ETHUSDT": {
+      "qty": 0.07705831367793334,
+      "entry": 1287.473415,
+      "entryTime": "2026-12-05T13:42:05.189Z",
+      "costBasis": 99.3097407953351,
+      "entryFee": 0.09921053026507004,
+      "stop": 1282.3235213399998,
+      "target": 1295.8419921974998,
+      "lastPrice": 1286.4
+    },
     "DOGEUSDT": {
-      "qty": 2168.299127311478,
-      "entry": 0.046073025,
-      "entryTime": "2026-12-05T04:27:20.371Z",
-      "costBasis": 100,
-      "entryFee": 0.0999000999000999,
-      "stop": 0.0458887329,
-      "target": 0.0463724996625,
-      "lastPrice": 0.04603
+      "qty": 2296.109681320941,
+      "entry": 0.04320159,
+      "entryTime": "2026-12-05T13:42:05.375Z",
+      "costBasis": 99.2947846365054,
+      "entryFee": 0.09919558904745795,
+      "stop": 0.04302878364,
+      "target": 0.043482400335,
+      "lastPrice": 0.04317
     }
   },
   "trades": [
@@ -28,6 +48,62 @@
       "fee": 0.0999000999000999,
       "stop": 0.0458887329,
       "target": 0.0463724996625,
+      "reason": "5/15-second EMA cross + momentum; simulated only"
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "side": "PAPER_SELL",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T04:27:20.371Z",
+      "exitTime": "2026-12-05T13:41:09.999Z",
+      "entry": 0.046073025,
+      "exit": 0.043048465,
+      "qty": 2168.299127311478,
+      "costBasis": 100,
+      "proceeds": 93.24860714250711,
+      "feesEstimate": 0.1932420489916986,
+      "pnl": -6.751392857492888,
+      "returnPct": -6.751392857492888,
+      "reason": "Stop-loss (bar touched; conservative)",
+      "durationSeconds": 33229.628
+    },
+    {
+      "symbol": "BNBUSDT",
+      "side": "PAPER_BUY",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T13:42:05.164Z",
+      "entry": 415.94786999999997,
+      "qty": 0.23855305492770418,
+      "costBasis": 99.32486071425072,
+      "fee": 0.09922563507917155,
+      "stop": 414.28407852,
+      "target": 418.65153115499993,
+      "reason": "5/15-second EMA cross + momentum; simulated only"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "side": "PAPER_BUY",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T13:42:05.189Z",
+      "entry": 1287.473415,
+      "qty": 0.07705831367793334,
+      "costBasis": 99.3097407953351,
+      "fee": 0.09921053026507004,
+      "stop": 1282.3235213399998,
+      "target": 1295.8419921974998,
+      "reason": "5/15-second EMA cross + momentum; simulated only"
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "side": "PAPER_BUY",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T13:42:05.375Z",
+      "entry": 0.04320159,
+      "qty": 2296.109681320941,
+      "costBasis": 99.2947846365054,
+      "fee": 0.09919558904745795,
+      "stop": 0.04302878364,
+      "target": 0.043482400335,
       "reason": "5/15-second EMA cross + momentum; simulated only"
     }
   ],
@@ -2261,8 +2337,24 @@
       "equity": 999.8068088301474,
       "realizedPnl": 0,
       "openPositions": 1
+    },
+    {
+      "at": "2026-12-05T13:38:37.788Z",
+      "endedAt": "2026-12-05T13:42:07.789Z",
+      "intervalSeconds": 5,
+      "trades": 4,
+      "errors": 0,
+      "websocketMessages": 461851,
+      "websocketTradeMessages": 82429,
+      "websocketEndpointsTried": [
+        "wss://data-stream.binance.vision:443"
+      ],
+      "source": "Binance public Spot trade WebSocket + REST bid/ask monitoring",
+      "equity": 992.7151258128376,
+      "realizedPnl": -6.751392857492888,
+      "openPositions": 3
     }
   ],
-  "lastSessionAt": "2026-12-05T04:28:33.606Z",
+  "lastSessionAt": "2026-12-05T13:42:07.789Z",
   "pendingExamples": {}
 }
