@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAtUtc": "2026-12-04T19:03:48.605Z",
+  "generatedAtUtc": "2026-12-05T01:48:24.412Z",
   "source": "paper-data/historical-data/binance",
   "symbols": [
     "BTCUSDT",
@@ -22,58 +22,59 @@
       "symbol": "BTCUSDT",
       "source": "Binance public Spot closed-candle CSV archive",
       "candleCounts": {
-        "1h": 14933,
-        "4h": 3733,
-        "1d": 622
+        "1h": 14939,
+        "4h": 3735,
+        "1d": 623
       },
-      "evaluatedHourlyBars": 9668,
+      "evaluatedHourlyBars": 9674,
       "eligibleWindowUtc": {
         "first": "2025-10-27T23:59:59.999Z",
-        "last": "2026-12-04T18:59:59.999Z"
+        "last": "2026-12-05T00:59:59.999Z"
       },
       "signalCounts": {
         "BUY": 15,
         "SELL": 255,
-        "WAIT": 9398,
-        "WAIT_NEAR_MISS": 3173
+        "WAIT": 9404,
+        "WAIT_NEAR_MISS": 3174
       },
       "setupDiagnostics": {
         "longCoreBars": 510,
         "shortCoreBars": 810,
         "bothHigherBullBars": 420,
-        "bothHigherBearBars": 2748
+        "bothHigherBearBars": 2754
       },
       "gateFailures": {
         "Hinta EMA 200:n alapuolella": 732,
         "EMA 50 EMA 200:n alapuolella": 1325,
         "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 7456,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 850,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 854,
         "EMA 9 EMA 21:n yläpuolella": 415,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 1321,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 1428,
         "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 2031,
         "RSI 50–68 (ei ylikuumentunut)": 1029,
-        "Hinta ei ole liian kaukana EMA 21:stä": 2115,
-        "RSI 32–50 (ei ylikuumentunut)": 1242,
+        "Hinta ei ole liian kaukana EMA 21:stä": 2121,
+        "RSI 32–50 (ei ylikuumentunut)": 1248,
         "MACD-histogrammi negatiivinen (laskupainotteinen)": 1669,
         "ADX vähintään 18 ja myyjien suunta vahvempi": 1316,
         "Hinta EMA 200:n yläpuolella": 1252,
         "EMA 50 EMA 200:n yläpuolella": 1909,
         "EMA 9 EMA 21:n alapuolella": 404,
-        "Ostolle tilaa vastukseen vähintään 0,5 ATR": 882
+        "Ostolle tilaa vastukseen vähintään 0,5 ATR": 882,
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 2
       },
       "gatePasses": {
-        "Riittävästi historiadataa": 9668,
-        "Historiallinen kynttilä sulkeutunut": 9668,
-        "Osto/myyntihajonta enintään 0,15 %": 9668,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9668,
-        "EMA 9 EMA 21:n alapuolella": 4700,
-        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3435,
+        "Riittävästi historiadataa": 9674,
+        "Historiallinen kynttilä sulkeutunut": 9674,
+        "Osto/myyntihajonta enintään 0,15 %": 9674,
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9672,
+        "EMA 9 EMA 21:n alapuolella": 4706,
+        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3441,
         "RSI 32–50 (ei ylikuumentunut)": 3862,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 3788,
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7637,
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 3794,
+        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7643,
         "Hinta ei ole liian kaukana EMA 21:stä": 7553,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4254,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4256,
         "Hinta EMA 200:n yläpuolella": 3312,
         "EMA 50 EMA 200:n yläpuolella": 2655,
         "RSI 50–68 (ei ylikuumentunut)": 3535,
@@ -81,9 +82,9 @@
         "ADX vähintään 18 ja ostajien suunta vahvempi": 3136,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 3243,
         "EMA 9 EMA 21:n yläpuolella": 4149,
-        "Hinta EMA 200:n alapuolella": 4372,
-        "EMA 50 EMA 200:n alapuolella": 3779,
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 2212
+        "Hinta EMA 200:n alapuolella": 4378,
+        "EMA 50 EMA 200:n alapuolella": 3785,
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 2218
       },
       "canonicalLongOnlySpotBacktest": {
         "trades": 6,
@@ -98,9 +99,9 @@
       },
       "sameWindowBaselines": {
         "windowStartUtc": "2025-10-28T00:00:00.000Z",
-        "windowEndUtc": "2026-12-04T18:00:00.000Z",
-        "buyAndHoldNetReturnPct": -57.225322579160995,
-        "randomDirectionMeanNetReturnPct": 43.019924222603706,
+        "windowEndUtc": "2026-12-05T00:00:00.000Z",
+        "buyAndHoldNetReturnPct": -61.58625319161335,
+        "randomDirectionMeanNetReturnPct": 54.92433797981814,
         "randomSeeds": 100,
         "note": "Single entry-to-end directional baselines, not a trade-by-trade strategy simulation."
       },
@@ -122,69 +123,69 @@
       "symbol": "ETHUSDT",
       "source": "Binance public Spot closed-candle CSV archive",
       "candleCounts": {
-        "1h": 14933,
-        "4h": 3733,
-        "1d": 622
+        "1h": 14939,
+        "4h": 3735,
+        "1d": 623
       },
-      "evaluatedHourlyBars": 9668,
+      "evaluatedHourlyBars": 9674,
       "eligibleWindowUtc": {
         "first": "2025-10-27T23:59:59.999Z",
-        "last": "2026-12-04T18:59:59.999Z"
+        "last": "2026-12-05T00:59:59.999Z"
       },
       "signalCounts": {
         "BUY": 58,
         "SELL": 253,
-        "WAIT": 9357,
-        "WAIT_NEAR_MISS": 3006
+        "WAIT": 9363,
+        "WAIT_NEAR_MISS": 3008
       },
       "setupDiagnostics": {
         "longCoreBars": 506,
         "shortCoreBars": 721,
         "bothHigherBullBars": 504,
-        "bothHigherBearBars": 2460
+        "bothHigherBearBars": 2466
       },
       "gateFailures": {
         "Hinta EMA 200:n alapuolella": 699,
         "EMA 50 EMA 200:n alapuolella": 1325,
         "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 7576,
         "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 2413,
-        "Hinta ei ole liian kaukana EMA 21:stä": 2006,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 640,
+        "Hinta ei ole liian kaukana EMA 21:stä": 2010,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 643,
         "EMA 9 EMA 21:n yläpuolella": 459,
         "RSI 50–68 (ei ylikuumentunut)": 1221,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 1523,
-        "RSI 32–50 (ei ylikuumentunut)": 1251,
+        "RSI 32–50 (ei ylikuumentunut)": 1255,
         "MACD-histogrammi negatiivinen (laskupainotteinen)": 1731,
         "Hinta EMA 200:n yläpuolella": 1312,
         "EMA 50 EMA 200:n yläpuolella": 1862,
         "EMA 9 EMA 21:n alapuolella": 432,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 658,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 1272,
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 1274,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 1415,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 14
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 16
       },
       "gatePasses": {
-        "Riittävästi historiadataa": 9668,
-        "Historiallinen kynttilä sulkeutunut": 9668,
-        "Osto/myyntihajonta enintään 0,15 %": 9668,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9654,
-        "EMA 9 EMA 21:n alapuolella": 4585,
-        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3286,
-        "RSI 32–50 (ei ylikuumentunut)": 3766,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 3745,
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7255,
-        "Hinta ei ole liian kaukana EMA 21:stä": 7662,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4377,
+        "Riittävästi historiadataa": 9674,
+        "Historiallinen kynttilä sulkeutunut": 9674,
+        "Osto/myyntihajonta enintään 0,15 %": 9674,
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9658,
+        "EMA 9 EMA 21:n alapuolella": 4591,
+        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3292,
+        "RSI 32–50 (ei ylikuumentunut)": 3768,
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 3749,
+        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7261,
+        "Hinta ei ole liian kaukana EMA 21:stä": 7664,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4380,
         "Hinta EMA 200:n yläpuolella": 3339,
         "EMA 50 EMA 200:n yläpuolella": 2789,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 3236,
         "RSI 50–68 (ei ylikuumentunut)": 3430,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 3128,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 3993,
-        "Hinta EMA 200:n alapuolella": 4318,
-        "EMA 50 EMA 200:n alapuolella": 3692,
+        "Hinta EMA 200:n alapuolella": 4324,
+        "EMA 50 EMA 200:n alapuolella": 3698,
         "EMA 9 EMA 21:n yläpuolella": 4192,
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 2092
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 2098
       },
       "canonicalLongOnlySpotBacktest": {
         "trades": 15,
@@ -199,9 +200,9 @@
       },
       "sameWindowBaselines": {
         "windowStartUtc": "2025-10-28T00:00:00.000Z",
-        "windowEndUtc": "2026-12-04T18:00:00.000Z",
-        "buyAndHoldNetReturnPct": -62.741860510271444,
-        "randomDirectionMeanNetReturnPct": 51.756490167116134,
+        "windowEndUtc": "2026-12-05T00:00:00.000Z",
+        "buyAndHoldNetReturnPct": -66.28259970486585,
+        "randomDirectionMeanNetReturnPct": 63.96612707205031,
         "randomSeeds": 100,
         "note": "Single entry-to-end directional baselines, not a trade-by-trade strategy simulation."
       },
@@ -223,26 +224,26 @@
       "symbol": "SOLUSDT",
       "source": "Binance public Spot closed-candle CSV archive",
       "candleCounts": {
-        "1h": 14933,
-        "4h": 3733,
-        "1d": 622
+        "1h": 14939,
+        "4h": 3735,
+        "1d": 623
       },
-      "evaluatedHourlyBars": 9668,
+      "evaluatedHourlyBars": 9674,
       "eligibleWindowUtc": {
         "first": "2025-10-27T23:59:59.999Z",
-        "last": "2026-12-04T18:59:59.999Z"
+        "last": "2026-12-05T00:59:59.999Z"
       },
       "signalCounts": {
         "BUY": 41,
         "SELL": 293,
-        "WAIT": 9334,
+        "WAIT": 9340,
         "WAIT_NEAR_MISS": 3217
       },
       "setupDiagnostics": {
         "longCoreBars": 465,
         "shortCoreBars": 903,
         "bothHigherBullBars": 396,
-        "bothHigherBearBars": 2948
+        "bothHigherBearBars": 2954
       },
       "gateFailures": {
         "Hinta EMA 200:n alapuolella": 701,
@@ -253,29 +254,29 @@
         "ADX vähintään 18 ja ostajien suunta vahvempi": 1454,
         "ADX vähintään 18 ja myyjien suunta vahvempi": 1419,
         "RSI 50–68 (ei ylikuumentunut)": 1061,
-        "Hinta ei ole liian kaukana EMA 21:stä": 1939,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 808,
+        "Hinta ei ole liian kaukana EMA 21:stä": 1945,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 812,
         "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 1920,
         "MACD-histogrammi negatiivinen (laskupainotteinen)": 1726,
-        "RSI 32–50 (ei ylikuumentunut)": 1184,
+        "RSI 32–50 (ei ylikuumentunut)": 1190,
         "Hinta EMA 200:n yläpuolella": 1271,
         "EMA 50 EMA 200:n yläpuolella": 1910,
         "EMA 9 EMA 21:n alapuolella": 410,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 729,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 22
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 25
       },
       "gatePasses": {
-        "Riittävästi historiadataa": 9668,
-        "Historiallinen kynttilä sulkeutunut": 9668,
-        "Osto/myyntihajonta enintään 0,15 %": 9668,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9646,
-        "EMA 9 EMA 21:n alapuolella": 4775,
-        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3459,
+        "Riittävästi historiadataa": 9674,
+        "Historiallinen kynttilä sulkeutunut": 9674,
+        "Osto/myyntihajonta enintään 0,15 %": 9674,
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9649,
+        "EMA 9 EMA 21:n alapuolella": 4781,
+        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3465,
         "RSI 32–50 (ei ylikuumentunut)": 4001,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 3766,
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7748,
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 3772,
+        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7754,
         "Hinta ei ole liian kaukana EMA 21:stä": 7729,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4377,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4379,
         "Hinta EMA 200:n yläpuolella": 3212,
         "EMA 50 EMA 200:n yläpuolella": 2573,
         "RSI 50–68 (ei ylikuumentunut)": 3422,
@@ -283,9 +284,9 @@
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 3754,
         "EMA 9 EMA 21:n yläpuolella": 4073,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 3161,
-        "Hinta EMA 200:n alapuolella": 4484,
-        "EMA 50 EMA 200:n alapuolella": 3901,
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 2356
+        "Hinta EMA 200:n alapuolella": 4490,
+        "EMA 50 EMA 200:n alapuolella": 3907,
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 2362
       },
       "canonicalLongOnlySpotBacktest": {
         "trades": 10,
@@ -300,9 +301,9 @@
       },
       "sameWindowBaselines": {
         "windowStartUtc": "2025-10-28T00:00:00.000Z",
-        "windowEndUtc": "2026-12-04T18:00:00.000Z",
-        "buyAndHoldNetReturnPct": -68.70301444315837,
-        "randomDirectionMeanNetReturnPct": 68.4193344754642,
+        "windowEndUtc": "2026-12-05T00:00:00.000Z",
+        "buyAndHoldNetReturnPct": -71.85075738513412,
+        "randomDirectionMeanNetReturnPct": 83.79586256998677,
         "randomSeeds": 100,
         "note": "Single entry-to-end directional baselines, not a trade-by-trade strategy simulation."
       },
@@ -324,26 +325,26 @@
       "symbol": "BNBUSDT",
       "source": "Binance public Spot closed-candle CSV archive",
       "candleCounts": {
-        "1h": 14933,
-        "4h": 3733,
-        "1d": 622
+        "1h": 14939,
+        "4h": 3735,
+        "1d": 623
       },
-      "evaluatedHourlyBars": 9668,
+      "evaluatedHourlyBars": 9674,
       "eligibleWindowUtc": {
         "first": "2025-10-27T23:59:59.999Z",
-        "last": "2026-12-04T18:59:59.999Z"
+        "last": "2026-12-05T00:59:59.999Z"
       },
       "signalCounts": {
         "BUY": 55,
         "SELL": 169,
-        "WAIT": 9444,
+        "WAIT": 9450,
         "WAIT_NEAR_MISS": 3042
       },
       "setupDiagnostics": {
         "longCoreBars": 591,
         "shortCoreBars": 691,
         "bothHigherBullBars": 684,
-        "bothHigherBearBars": 1924
+        "bothHigherBearBars": 1930
       },
       "gateFailures": {
         "Hinta EMA 200:n alapuolella": 803,
@@ -353,40 +354,40 @@
         "EMA 9 EMA 21:n yläpuolella": 406,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 1393,
         "ADX vähintään 18 ja myyjien suunta vahvempi": 1306,
-        "Hinta ei ole liian kaukana EMA 21:stä": 2035,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 798,
+        "Hinta ei ole liian kaukana EMA 21:stä": 2041,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 802,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 1711,
         "RSI 50–68 (ei ylikuumentunut)": 1041,
-        "RSI 32–50 (ei ylikuumentunut)": 1136,
+        "RSI 32–50 (ei ylikuumentunut)": 1142,
         "MACD-histogrammi negatiivinen (laskupainotteinen)": 1540,
         "Hinta EMA 200:n yläpuolella": 1280,
         "EMA 50 EMA 200:n yläpuolella": 1860,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 901,
         "EMA 9 EMA 21:n alapuolella": 385,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 4
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 6
       },
       "gatePasses": {
-        "Riittävästi historiadataa": 9668,
-        "Historiallinen kynttilä sulkeutunut": 9668,
-        "Osto/myyntihajonta enintään 0,15 %": 9668,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9664,
-        "EMA 9 EMA 21:n alapuolella": 4525,
-        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3370,
+        "Riittävästi historiadataa": 9674,
+        "Historiallinen kynttilä sulkeutunut": 9674,
+        "Osto/myyntihajonta enintään 0,15 %": 9674,
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9668,
+        "EMA 9 EMA 21:n alapuolella": 4531,
+        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3376,
         "RSI 32–50 (ei ylikuumentunut)": 3774,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 3604,
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7680,
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 3610,
+        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7686,
         "Hinta ei ole liian kaukana EMA 21:stä": 7633,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4112,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4114,
         "Hinta EMA 200:n yläpuolella": 3478,
         "EMA 50 EMA 200:n yläpuolella": 2898,
         "RSI 50–68 (ei ylikuumentunut)": 3717,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 3047,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 3857,
-        "Hinta EMA 200:n alapuolella": 4107,
+        "Hinta EMA 200:n alapuolella": 4113,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 3365,
         "EMA 9 EMA 21:n yläpuolella": 4352,
-        "EMA 50 EMA 200:n alapuolella": 3434,
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 1811
+        "EMA 50 EMA 200:n alapuolella": 3440,
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 1817
       },
       "canonicalLongOnlySpotBacktest": {
         "trades": 22,
@@ -401,9 +402,9 @@
       },
       "sameWindowBaselines": {
         "windowStartUtc": "2025-10-28T00:00:00.000Z",
-        "windowEndUtc": "2026-12-04T18:00:00.000Z",
-        "buyAndHoldNetReturnPct": -57.88986021354312,
-        "randomDirectionMeanNetReturnPct": 40.77799142323658,
+        "windowEndUtc": "2026-12-05T00:00:00.000Z",
+        "buyAndHoldNetReturnPct": -62.740952514751335,
+        "randomDirectionMeanNetReturnPct": 54.04359292414219,
         "randomSeeds": 100,
         "note": "Single entry-to-end directional baselines, not a trade-by-trade strategy simulation."
       },
@@ -425,26 +426,26 @@
       "symbol": "XRPUSDT",
       "source": "Binance public Spot closed-candle CSV archive",
       "candleCounts": {
-        "1h": 14933,
-        "4h": 3733,
-        "1d": 622
+        "1h": 14939,
+        "4h": 3735,
+        "1d": 623
       },
-      "evaluatedHourlyBars": 9668,
+      "evaluatedHourlyBars": 9674,
       "eligibleWindowUtc": {
         "first": "2025-10-27T23:59:59.999Z",
-        "last": "2026-12-04T18:59:59.999Z"
+        "last": "2026-12-05T00:59:59.999Z"
       },
       "signalCounts": {
         "BUY": 4,
         "SELL": 444,
-        "WAIT": 9220,
-        "WAIT_NEAR_MISS": 3215
+        "WAIT": 9226,
+        "WAIT_NEAR_MISS": 3216
       },
       "setupDiagnostics": {
         "longCoreBars": 356,
         "shortCoreBars": 913,
         "bothHigherBullBars": 68,
-        "bothHigherBearBars": 4500
+        "bothHigherBearBars": 4506
       },
       "gateFailures": {
         "MACD-histogrammi positiivinen (nousupainotteinen)": 972,
@@ -456,38 +457,38 @@
         "EMA 50 EMA 200:n alapuolella": 1212,
         "ADX vähintään 18 ja myyjien suunta vahvempi": 1902,
         "EMA 9 EMA 21:n yläpuolella": 338,
-        "Hinta ei ole liian kaukana EMA 21:stä": 1980,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 999,
-        "RSI 32–50 (ei ylikuumentunut)": 1312,
+        "Hinta ei ole liian kaukana EMA 21:stä": 1986,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 1002,
+        "RSI 32–50 (ei ylikuumentunut)": 1318,
         "MACD-histogrammi negatiivinen (laskupainotteinen)": 1828,
         "Hinta EMA 200:n yläpuolella": 1462,
         "EMA 50 EMA 200:n yläpuolella": 2107,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 651,
         "EMA 9 EMA 21:n alapuolella": 487,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 50
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 52
       },
       "gatePasses": {
-        "Riittävästi historiadataa": 9668,
-        "Historiallinen kynttilä sulkeutunut": 9668,
-        "Osto/myyntihajonta enintään 0,15 %": 9668,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9618,
+        "Riittävästi historiadataa": 9674,
+        "Historiallinen kynttilä sulkeutunut": 9674,
+        "Osto/myyntihajonta enintään 0,15 %": 9674,
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9622,
         "Hinta EMA 200:n yläpuolella": 2512,
         "EMA 50 EMA 200:n yläpuolella": 1867,
         "EMA 9 EMA 21:n yläpuolella": 3636,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 2539,
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7749,
+        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7755,
         "Hinta ei ole liian kaukana EMA 21:stä": 7688,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 3323,
-        "EMA 9 EMA 21:n alapuolella": 5207,
-        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3866,
+        "EMA 9 EMA 21:n alapuolella": 5213,
+        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3872,
         "RSI 32–50 (ei ylikuumentunut)": 4382,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4695,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4698,
         "RSI 50–68 (ei ylikuumentunut)": 3025,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 3002,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 3792,
-        "Hinta EMA 200:n alapuolella": 5084,
-        "EMA 50 EMA 200:n alapuolella": 4482,
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 3325
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 3798,
+        "Hinta EMA 200:n alapuolella": 5090,
+        "EMA 50 EMA 200:n alapuolella": 4488,
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 3331
       },
       "canonicalLongOnlySpotBacktest": {
         "trades": 2,
@@ -502,9 +503,9 @@
       },
       "sameWindowBaselines": {
         "windowStartUtc": "2025-10-28T00:00:00.000Z",
-        "windowEndUtc": "2026-12-04T18:00:00.000Z",
-        "buyAndHoldNetReturnPct": -70.55107061503416,
-        "randomDirectionMeanNetReturnPct": 61.63559699134116,
+        "windowEndUtc": "2026-12-05T00:00:00.000Z",
+        "buyAndHoldNetReturnPct": -72.7744874715262,
+        "randomDirectionMeanNetReturnPct": 72.19764214122998,
         "randomSeeds": 100,
         "note": "Single entry-to-end directional baselines, not a trade-by-trade strategy simulation."
       },
@@ -526,69 +527,69 @@
       "symbol": "DOGEUSDT",
       "source": "Binance public Spot closed-candle CSV archive",
       "candleCounts": {
-        "1h": 14933,
-        "4h": 3733,
-        "1d": 622
+        "1h": 14939,
+        "4h": 3735,
+        "1d": 623
       },
-      "evaluatedHourlyBars": 9668,
+      "evaluatedHourlyBars": 9674,
       "eligibleWindowUtc": {
         "first": "2025-10-27T23:59:59.999Z",
-        "last": "2026-12-04T18:59:59.999Z"
+        "last": "2026-12-05T00:59:59.999Z"
       },
       "signalCounts": {
         "BUY": 0,
         "SELL": 521,
-        "WAIT": 9147,
-        "WAIT_NEAR_MISS": 3214
+        "WAIT": 9153,
+        "WAIT_NEAR_MISS": 3216
       },
       "setupDiagnostics": {
         "longCoreBars": 372,
         "shortCoreBars": 924,
         "bothHigherBullBars": 0,
-        "bothHigherBearBars": 4708
+        "bothHigherBearBars": 4714
       },
       "gateFailures": {
         "Hinta EMA 200:n alapuolella": 510,
         "EMA 50 EMA 200:n alapuolella": 1122,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 775,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 778,
         "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 6261,
         "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 2555,
-        "Hinta ei ole liian kaukana EMA 21:stä": 1875,
+        "Hinta ei ole liian kaukana EMA 21:stä": 1879,
         "EMA 9 EMA 21:n yläpuolella": 312,
         "RSI 50–68 (ei ylikuumentunut)": 895,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 1482,
-        "RSI 32–50 (ei ylikuumentunut)": 1311,
+        "RSI 32–50 (ei ylikuumentunut)": 1315,
         "MACD-histogrammi negatiivinen (laskupainotteinen)": 1911,
         "Hinta EMA 200:n yläpuolella": 1427,
         "EMA 50 EMA 200:n yläpuolella": 2181,
         "EMA 9 EMA 21:n alapuolella": 493,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 659,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 1637,
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 1640,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 1077,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 20
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 23
       },
       "gatePasses": {
-        "Riittävästi historiadataa": 9668,
-        "Historiallinen kynttilä sulkeutunut": 9668,
-        "Osto/myyntihajonta enintään 0,15 %": 9668,
-        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9648,
-        "EMA 9 EMA 21:n alapuolella": 5078,
-        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3660,
-        "RSI 32–50 (ei ylikuumentunut)": 4260,
-        "ADX vähintään 18 ja myyjien suunta vahvempi": 3934,
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7113,
-        "Hinta ei ole liian kaukana EMA 21:stä": 7793,
-        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4796,
-        "Hinta EMA 200:n alapuolella": 5061,
+        "Riittävästi historiadataa": 9674,
+        "Historiallinen kynttilä sulkeutunut": 9674,
+        "Osto/myyntihajonta enintään 0,15 %": 9674,
+        "Ei poikkeuksellisen suuri ATR-volatiliteetti": 9651,
+        "EMA 9 EMA 21:n alapuolella": 5084,
+        "MACD-histogrammi negatiivinen (laskupainotteinen)": 3666,
+        "RSI 32–50 (ei ylikuumentunut)": 4262,
+        "ADX vähintään 18 ja myyjien suunta vahvempi": 3937,
+        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo": 7119,
+        "Hinta ei ole liian kaukana EMA 21:stä": 7795,
+        "Myynnille tilaa tukeen vähintään 0,5 ATR": 4799,
+        "Hinta EMA 200:n alapuolella": 5067,
         "Hinta EMA 200:n yläpuolella": 2670,
         "EMA 50 EMA 200:n yläpuolella": 1916,
         "MACD-histogrammi positiivinen (nousupainotteinen)": 3020,
         "Ostolle tilaa vastukseen vähintään 0,5 ATR": 3438,
         "RSI 50–68 (ei ylikuumentunut)": 3202,
-        "EMA 50 EMA 200:n alapuolella": 4449,
+        "EMA 50 EMA 200:n alapuolella": 4455,
         "EMA 9 EMA 21:n yläpuolella": 3785,
         "ADX vähintään 18 ja ostajien suunta vahvempi": 2615,
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 3407
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa": 3413
       },
       "canonicalLongOnlySpotBacktest": {
         "trades": 0,
@@ -603,9 +604,9 @@
       },
       "sameWindowBaselines": {
         "windowStartUtc": "2025-10-28T00:00:00.000Z",
-        "windowEndUtc": "2026-12-04T18:00:00.000Z",
-        "buyAndHoldNetReturnPct": -73.1341451242639,
-        "randomDirectionMeanNetReturnPct": 94.63304796627381,
+        "windowEndUtc": "2026-12-05T00:00:00.000Z",
+        "buyAndHoldNetReturnPct": -77.31438267292144,
+        "randomDirectionMeanNetReturnPct": 125.84103906993914,
         "randomSeeds": 100,
         "note": "Single entry-to-end directional baselines, not a trade-by-trade strategy simulation."
       },
@@ -627,8 +628,8 @@
   "totals": {
     "BUY": 173,
     "SELL": 1935,
-    "WAIT": 55900,
-    "WAIT_NEAR_MISS": 18867,
+    "WAIT": 55936,
+    "WAIT_NEAR_MISS": 18873,
     "backtestTrades": 55
   }
 }
