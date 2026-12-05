@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAtUtc": "2026-12-05T01:55:28.862Z",
+  "generatedAtUtc": "2026-12-05T10:55:03.987Z",
   "mode": "forward_signal_evaluation",
   "metricType": "signal_value_not_executable_trade_pnl",
   "symbols": [
@@ -18,10 +18,10 @@
   ],
   "feesPerSidePct": 0.1,
   "randomBaselineSeeds": 100,
-  "signalCount": 384,
+  "signalCount": 390,
   "maturedOutcomeCount": 490,
   "newSignals": 6,
-  "newOutcomes": 9,
+  "newOutcomes": 0,
   "errors": [],
   "metrics": {
     "1h": {
