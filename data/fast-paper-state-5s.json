@@ -3,9 +3,34 @@
   "mode": "paper",
   "intervalSeconds": 5,
   "initialCash": 1000,
-  "cash": 1000,
-  "positions": {},
-  "trades": [],
+  "cash": 900,
+  "positions": {
+    "DOGEUSDT": {
+      "qty": 2168.299127311478,
+      "entry": 0.046073025,
+      "entryTime": "2026-12-05T04:27:20.371Z",
+      "costBasis": 100,
+      "entryFee": 0.0999000999000999,
+      "stop": 0.0458887329,
+      "target": 0.0463724996625,
+      "lastPrice": 0.04603
+    }
+  },
+  "trades": [
+    {
+      "symbol": "DOGEUSDT",
+      "side": "PAPER_BUY",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T04:27:20.371Z",
+      "entry": 0.046073025,
+      "qty": 2168.299127311478,
+      "costBasis": 100,
+      "fee": 0.0999000999000999,
+      "stop": 0.0458887329,
+      "target": 0.0463724996625,
+      "reason": "5/15-second EMA cross + momentum; simulated only"
+    }
+  ],
   "sessions": [
     {
       "at": "2026-10-15T15:10:03.131Z",
@@ -2220,8 +2245,24 @@
       "equity": 1000,
       "realizedPnl": 0,
       "openPositions": 0
+    },
+    {
+      "at": "2026-12-05T04:25:03.604Z",
+      "endedAt": "2026-12-05T04:28:33.606Z",
+      "intervalSeconds": 5,
+      "trades": 1,
+      "errors": 0,
+      "websocketMessages": 257466,
+      "websocketTradeMessages": 56634,
+      "websocketEndpointsTried": [
+        "wss://data-stream.binance.vision:443"
+      ],
+      "source": "Binance public Spot trade WebSocket + REST bid/ask monitoring",
+      "equity": 999.8068088301474,
+      "realizedPnl": 0,
+      "openPositions": 1
     }
   ],
-  "lastSessionAt": "2026-12-04T23:14:49.778Z",
+  "lastSessionAt": "2026-12-05T04:28:33.606Z",
   "pendingExamples": {}
 }
