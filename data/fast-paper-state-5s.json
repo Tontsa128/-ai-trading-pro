@@ -3,39 +3,8 @@
   "mode": "paper",
   "intervalSeconds": 5,
   "initialCash": 1000,
-  "cash": 695.319220996416,
-  "positions": {
-    "BNBUSDT": {
-      "qty": 0.23855305492770418,
-      "entry": 415.94786999999997,
-      "entryTime": "2026-12-05T13:42:05.164Z",
-      "costBasis": 99.32486071425072,
-      "entryFee": 0.09922563507917155,
-      "stop": 414.28407852,
-      "target": 418.65153115499993,
-      "lastPrice": 415.61
-    },
-    "ETHUSDT": {
-      "qty": 0.07705831367793334,
-      "entry": 1287.473415,
-      "entryTime": "2026-12-05T13:42:05.189Z",
-      "costBasis": 99.3097407953351,
-      "entryFee": 0.09921053026507004,
-      "stop": 1282.3235213399998,
-      "target": 1295.8419921974998,
-      "lastPrice": 1286.4
-    },
-    "DOGEUSDT": {
-      "qty": 2296.109681320941,
-      "entry": 0.04320159,
-      "entryTime": "2026-12-05T13:42:05.375Z",
-      "costBasis": 99.2947846365054,
-      "entryFee": 0.09919558904745795,
-      "stop": 0.04302878364,
-      "target": 0.043482400335,
-      "lastPrice": 0.04317
-    }
-  },
+  "cash": 993.9519389250567,
+  "positions": {},
   "trades": [
     {
       "symbol": "DOGEUSDT",
@@ -105,6 +74,87 @@
       "stop": 0.04302878364,
       "target": 0.043482400335,
       "reason": "5/15-second EMA cross + momentum; simulated only"
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "side": "PAPER_SELL",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T13:42:05.375Z",
+      "exitTime": "2026-12-05T21:31:44.999Z",
+      "entry": 0.04320159,
+      "exit": 0.0434606591348325,
+      "qty": 2296.109681320941,
+      "costBasis": 99.2947846365054,
+      "proceeds": 99.69064975588222,
+      "feesEstimate": 0.19898602924353626,
+      "pnl": 0.3958651193768219,
+      "returnPct": 0.3986766483516631,
+      "reason": "Take-profit (bar touched)",
+      "durationSeconds": 28179.624
+    },
+    {
+      "symbol": "BNBUSDT",
+      "side": "PAPER_SELL",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T13:42:05.164Z",
+      "exitTime": "2026-12-05T21:31:44.999Z",
+      "entry": 415.94786999999997,
+      "exit": 418.44220538942244,
+      "qty": 0.23855305492770418,
+      "costBasis": 99.32486071425072,
+      "proceeds": 99.72084573992623,
+      "feesEstimate": 0.19904630148550412,
+      "pnl": 0.39598502567551463,
+      "returnPct": 0.39867664835164507,
+      "reason": "Take-profit (bar touched)",
+      "durationSeconds": 28179.835
+    },
+    {
+      "symbol": "XRPUSDT",
+      "side": "PAPER_BUY",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T21:32:30.213Z",
+      "entry": 0.74327145,
+      "qty": 133.5804927717829,
+      "costBasis": 99.38585312075179,
+      "fee": 0.0992865665541976,
+      "stop": 0.7402983642,
+      "target": 0.7481027144249999,
+      "reason": "5/15-second EMA cross + momentum; simulated only"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "side": "PAPER_SELL",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T13:42:05.189Z",
+      "exitTime": "2026-12-05T21:34:09.999Z",
+      "entry": 1287.473415,
+      "exit": 1295.1940712014011,
+      "qty": 0.07705831367793334,
+      "costBasis": 99.3097407953351,
+      "proceeds": 99.70566554142466,
+      "feesEstimate": 0.19901600127750713,
+      "pnl": 0.3959247460895625,
+      "returnPct": 0.39867664835165934,
+      "reason": "Take-profit (bar touched)",
+      "durationSeconds": 28324.81
+    },
+    {
+      "symbol": "XRPUSDT",
+      "side": "PAPER_SELL",
+      "intervalSeconds": 5,
+      "entryTime": "2026-12-05T21:32:30.213Z",
+      "exitTime": "2026-12-05T21:34:59.999Z",
+      "entry": 0.74327145,
+      "exit": 0.7411292500000001,
+      "qty": 133.5804927717829,
+      "costBasis": 99.38585312075179,
+      "proceeds": 98.90141001215932,
+      "feesEstimate": 0.1982869769767795,
+      "pnl": -0.4844431085924725,
+      "returnPct": -0.4874366857865415,
+      "reason": "EMA reversal + negative momentum",
+      "durationSeconds": 149.786
     }
   ],
   "sessions": [
@@ -2353,8 +2403,24 @@
       "equity": 992.7151258128376,
       "realizedPnl": -6.751392857492888,
       "openPositions": 3
+    },
+    {
+      "at": "2026-12-05T21:31:39.539Z",
+      "endedAt": "2026-12-05T21:35:09.540Z",
+      "intervalSeconds": 5,
+      "trades": 5,
+      "errors": 0,
+      "websocketMessages": 226353,
+      "websocketTradeMessages": 38306,
+      "websocketEndpointsTried": [
+        "wss://data-stream.binance.vision:443"
+      ],
+      "source": "Binance public Spot trade WebSocket + REST bid/ask monitoring",
+      "equity": 993.9519389250567,
+      "realizedPnl": -6.048061074943462,
+      "openPositions": 0
     }
   ],
-  "lastSessionAt": "2026-12-05T13:42:07.789Z",
+  "lastSessionAt": "2026-12-05T21:35:09.540Z",
   "pendingExamples": {}
 }
