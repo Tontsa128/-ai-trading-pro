@@ -1,107 +1,22 @@
 {
   "schema": 1,
   "mode": "paper",
-  "cycleStartedAt": "2026-12-06T03:18:40.020Z",
+  "cycleStartedAt": "2026-12-06T13:39:43.331Z",
   "cycleHours": 2,
   "source": "Binance public Spot API",
   "symbols": [
     {
       "symbol": "BTCUSDT",
-      "price": 44125.48,
-      "change24hPct": 0.495,
-      "spreadPct": 0.0007024530225990958,
+      "price": 45945.23,
+      "change24hPct": 9.426,
+      "spreadPct": 0.00002176194026420795,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T02:59:59.999Z",
-      "newClosedCandles": 7,
-      "signal": "WAIT",
-      "trendBias": "bear",
-      "higherBias": [
-        "bear",
-        "bear"
-      ],
-      "blockedBy": [
-        "MACD-histogrammi +315.089575; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
-        "Volyymi 0.28× (vaatimus ≥ 0.50× ei täyty)"
-      ],
-      "supportDistanceAtr": 2.506,
-      "resistanceDistanceAtr": 4.504,
-      "passed": 12,
-      "total": 14,
-      "indicators": {
-        "rsi": 45.259855713248996,
-        "adx": 38.46842553570415,
-        "atr": 1162.2371417574288,
-        "atrPct": 2.6568517513068466,
-        "ema9": 43397.24166231664,
-        "ema21": 43925.63171065454,
-        "ema50": 46567.442685087524,
-        "ema200": 53948.73039418973,
-        "macdHist": 315.08957525006326,
-        "volumeRatio": 0.2766729935000883
-      },
-      "action": "NO_ACTION",
-      "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
-      "position": null
-    },
-    {
-      "symbol": "ETHUSDT",
-      "price": 1383.96,
-      "change24hPct": 0.149,
-      "spreadPct": 0.0007224624409831922,
-      "timeframe": "1h",
-      "confirmations": [
-        "4h",
-        "1d"
-      ],
-      "lastClosedCandleAt": "2026-12-06T02:59:59.999Z",
-      "newClosedCandles": 7,
-      "signal": "WAIT",
-      "trendBias": "bear",
-      "higherBias": [
-        "bear",
-        "bear"
-      ],
-      "blockedBy": [
-        "MACD-histogrammi +11.428977; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
-        "ADX vähintään 18 ja myyjien suunta vahvempi",
-        "Volyymi 0.38× (vaatimus ≥ 0.50× ei täyty)"
-      ],
-      "supportDistanceAtr": 3.463,
-      "resistanceDistanceAtr": 4.93,
-      "passed": 11,
-      "total": 14,
-      "indicators": {
-        "rsi": 49.67930544270174,
-        "adx": 32.37586112365428,
-        "atr": 36.551070942085474,
-        "atrPct": 2.668370402914715,
-        "ema9": 1341.8760986703974,
-        "ema21": 1357.1286831225075,
-        "ema50": 1424.4318298208952,
-        "ema200": 1569.956423554215,
-        "macdHist": 11.42897727190153,
-        "volumeRatio": 0.37803658894650716
-      },
-      "action": "NO_ACTION",
-      "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
-      "position": null
-    },
-    {
-      "symbol": "SOLUSDT",
-      "price": 59.12,
-      "change24hPct": 4.897,
-      "spreadPct": 0.016913319238909288,
-      "timeframe": "1h",
-      "confirmations": [
-        "4h",
-        "1d"
-      ],
-      "lastClosedCandleAt": "2026-12-06T02:59:59.999Z",
-      "newClosedCandles": 7,
+      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
+      "newClosedCandles": 10,
       "signal": "WAIT",
       "trendBias": "neutral",
       "higherBias": [
@@ -111,23 +26,115 @@
       "blockedBy": [
         "Hinta EMA 200:n yläpuolella",
         "EMA 50 EMA 200:n yläpuolella",
+        "Hinta on liian kaukana EMA 21:stä: 2114.74 hinnan yksikköä (2.07 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
+        "Vastuksen etäisyys -1066.59 hinnan yksikköä (-1.05 ATR); vaatimus ≥ 509.64 (0.50 ATR)",
         "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
       ],
-      "supportDistanceAtr": 4.648,
-      "resistanceDistanceAtr": 2.258,
-      "passed": 11,
+      "supportDistanceAtr": 5.554,
+      "resistanceDistanceAtr": -1.046,
+      "passed": 9,
       "total": 14,
       "indicators": {
-        "rsi": 56.425159857510884,
-        "adx": 39.90171864085357,
-        "atr": 1.5276607891201184,
-        "atrPct": 2.584874431675327,
-        "ema9": 57.45556773302277,
-        "ema21": 57.38672033287084,
-        "ema50": 59.906578167388304,
-        "ema200": 66.53212693659414,
-        "macdHist": 0.657962277879858,
-        "volumeRatio": 1.2732584432378087
+        "rsi": 65.55288386089096,
+        "adx": 24.487597614564415,
+        "atr": 1019.280435909863,
+        "atrPct": 2.1922649521444795,
+        "ema9": 44760.767092378155,
+        "ema21": 44379.6615917852,
+        "ema50": 45904.384038524506,
+        "ema200": 53046.38455260863,
+        "macdHist": 425.7129164171311,
+        "volumeRatio": 3.091617160804351
+      },
+      "action": "NO_ACTION",
+      "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
+      "position": null
+    },
+    {
+      "symbol": "ETHUSDT",
+      "price": 1414.81,
+      "change24hPct": 10.205,
+      "spreadPct": 0.0007068111859931868,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
+      "newClosedCandles": 10,
+      "signal": "WAIT",
+      "trendBias": "neutral",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [
+        "Hinta EMA 200:n yläpuolella",
+        "EMA 50 EMA 200:n yläpuolella",
+        "Hinta on liian kaukana EMA 21:stä: 48.33 hinnan yksikköä (1.61 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
+        "Vastuksen etäisyys -11.15 hinnan yksikköä (-0.37 ATR); vaatimus ≥ 14.97 (0.50 ATR)",
+        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+      ],
+      "supportDistanceAtr": 6.415,
+      "resistanceDistanceAtr": -0.372,
+      "passed": 9,
+      "total": 14,
+      "indicators": {
+        "rsi": 62.58008098327708,
+        "adx": 25.332331550244596,
+        "atr": 29.936626959986853,
+        "atrPct": 2.0858127127668946,
+        "ema9": 1402.5836235908519,
+        "ema21": 1386.9242470487218,
+        "ema50": 1417.6113500819768,
+        "ema200": 1554.067846550953,
+        "macdHist": 11.649666351655494,
+        "volumeRatio": 1.9646959321320245
+      },
+      "action": "NO_ACTION",
+      "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
+      "position": null
+    },
+    {
+      "symbol": "SOLUSDT",
+      "price": 60.38,
+      "change24hPct": 11.484,
+      "spreadPct": 0.01656314699793808,
+      "timeframe": "1h",
+      "confirmations": [
+        "4h",
+        "1d"
+      ],
+      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
+      "newClosedCandles": 10,
+      "signal": "WAIT",
+      "trendBias": "neutral",
+      "higherBias": [
+        "bear",
+        "bear"
+      ],
+      "blockedBy": [
+        "Hinta EMA 200:n yläpuolella",
+        "EMA 50 EMA 200:n yläpuolella",
+        "Hinta on liian kaukana EMA 21:stä: 2.72 hinnan yksikköä (2.20 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
+        "Vastuksen etäisyys -1.14 hinnan yksikköä (-0.92 ATR); vaatimus ≥ 0.62 (0.50 ATR)",
+        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+      ],
+      "supportDistanceAtr": 6.838,
+      "resistanceDistanceAtr": -0.923,
+      "passed": 9,
+      "total": 14,
+      "indicators": {
+        "rsi": 66.69976446550828,
+        "adx": 24.67020866008326,
+        "atr": 1.2357531652373943,
+        "atrPct": 2.0103353916339586,
+        "ema9": 59.62234250252516,
+        "ema21": 58.753953606740275,
+        "ema50": 59.77186252349457,
+        "ema200": 65.85687307978071,
+        "macdHist": 0.4536327770454948,
+        "volumeRatio": 2.245124427728094
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -135,41 +142,44 @@
     },
     {
       "symbol": "BNBUSDT",
-      "price": 440.28,
-      "change24hPct": 3.33,
-      "spreadPct": 0.0022711013706076116,
+      "price": 449.89,
+      "change24hPct": 8.543,
+      "spreadPct": 0.002223136178204574,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T02:59:59.999Z",
-      "newClosedCandles": 7,
+      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
+      "newClosedCandles": 10,
       "signal": "WAIT",
-      "trendBias": "bear",
+      "trendBias": "neutral",
       "higherBias": [
         "bear",
         "bear"
       ],
       "blockedBy": [
-        "MACD-histogrammi +3.707286; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
-        "Volyymi 0.41× (vaatimus ≥ 0.50× ei täyty)"
+        "Hinta EMA 200:n yläpuolella",
+        "EMA 50 EMA 200:n yläpuolella",
+        "Hinta on liian kaukana EMA 21:stä: 17.92 hinnan yksikköä (2.10 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
+        "Vastuksen etäisyys -9.20 hinnan yksikköä (-1.08 ATR); vaatimus ≥ 4.27 (0.50 ATR)",
+        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
       ],
-      "supportDistanceAtr": 3.66,
-      "resistanceDistanceAtr": 4.809,
-      "passed": 12,
+      "supportDistanceAtr": 6.197,
+      "resistanceDistanceAtr": -1.076,
+      "passed": 9,
       "total": 14,
       "indicators": {
-        "rsi": 48.8752485136569,
-        "adx": 38.19828751964,
-        "atr": 10.037440154122292,
-        "atrPct": 2.305390604773259,
-        "ema9": 429.0883628427357,
-        "ema21": 432.542677901848,
-        "ema50": 455.59869675025357,
-        "ema200": 513.3433742921716,
-        "macdHist": 3.707286181517105,
-        "volumeRatio": 0.41273040613477874
+        "rsi": 65.79824608040909,
+        "adx": 22.049233479008365,
+        "atr": 8.546603564070427,
+        "atrPct": 1.8704813893176981,
+        "ema9": 443.13767176562544,
+        "ema21": 438.9954226781637,
+        "ema50": 451.2136594890106,
+        "ema200": 506.5389545266613,
+        "macdHist": 3.5332367914537817,
+        "volumeRatio": 4.644407185405772
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -177,41 +187,44 @@
     },
     {
       "symbol": "XRPUSDT",
-      "price": 0.7448,
-      "change24hPct": 3.287,
-      "spreadPct": 0.01342732460557086,
+      "price": 0.7654,
+      "change24hPct": 6.825,
+      "spreadPct": 0.013064210595073355,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T02:59:59.999Z",
-      "newClosedCandles": 7,
+      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
+      "newClosedCandles": 10,
       "signal": "WAIT",
-      "trendBias": "bear",
+      "trendBias": "neutral",
       "higherBias": [
         "bear",
         "bear"
       ],
       "blockedBy": [
-        "MACD-histogrammi +0.004470; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
-        "Volyymi 0.35× (vaatimus ≥ 0.50× ei täyty)"
+        "Hinta EMA 200:n yläpuolella",
+        "EMA 50 EMA 200:n yläpuolella",
+        "Hinta on liian kaukana EMA 21:stä: 0.03 hinnan yksikköä (2.03 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
+        "Vastuksen etäisyys -0.01 hinnan yksikköä (-0.82 ATR); vaatimus ≥ 0.01 (0.50 ATR)",
+        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
       ],
-      "supportDistanceAtr": 5.488,
-      "resistanceDistanceAtr": 2.376,
-      "passed": 12,
+      "supportDistanceAtr": 5.134,
+      "resistanceDistanceAtr": -0.822,
+      "passed": 9,
       "total": 14,
       "indicators": {
-        "rsi": 48.486417012608996,
-        "adx": 31.764185873936814,
-        "atr": 0.01738316221840722,
-        "atrPct": 2.3443239674183705,
-        "ema9": 0.7376521854556786,
-        "ema21": 0.7400227954714147,
-        "ema50": 0.7701239474574506,
-        "ema200": 0.8639079122250857,
-        "macdHist": 0.004470390770069959,
-        "volumeRatio": 0.35258960848142323
+        "rsi": 64.68640637577113,
+        "adx": 19.94127744099396,
+        "atr": 0.014959641538269352,
+        "atrPct": 1.9267956643829667,
+        "ema9": 0.7510834686787968,
+        "ema21": 0.7459616932181301,
+        "ema50": 0.762976750096969,
+        "ema200": 0.8528313518262892,
+        "macdHist": 0.004384680688319971,
+        "volumeRatio": 3.8122892342615606
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -219,41 +232,44 @@
     },
     {
       "symbol": "DOGEUSDT",
-      "price": 0.04548,
-      "change24hPct": 0.464,
-      "spreadPct": 0.021990104453002885,
+      "price": 0.04779,
+      "change24hPct": 11.088,
+      "spreadPct": 0.020927069163955474,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T02:59:59.999Z",
-      "newClosedCandles": 7,
+      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
+      "newClosedCandles": 10,
       "signal": "WAIT",
-      "trendBias": "bear",
+      "trendBias": "neutral",
       "higherBias": [
         "bear",
         "bear"
       ],
       "blockedBy": [
-        "MACD-histogrammi +0.000515; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
-        "Volyymi 0.36× (vaatimus ≥ 0.50× ei täyty)"
+        "Hinta EMA 200:n yläpuolella",
+        "EMA 50 EMA 200:n yläpuolella",
+        "Hinta on liian kaukana EMA 21:stä: 0.00 hinnan yksikköä (2.72 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
+        "Vastuksen etäisyys -0.00 hinnan yksikköä (-1.71 ATR); vaatimus ≥ 0.00 (0.50 ATR)",
+        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
       ],
-      "supportDistanceAtr": 2.842,
-      "resistanceDistanceAtr": 7.249,
-      "passed": 12,
+      "supportDistanceAtr": 6.959,
+      "resistanceDistanceAtr": -1.709,
+      "passed": 9,
       "total": 14,
       "indicators": {
-        "rsi": 45.70331729495027,
-        "adx": 38.28730817308775,
-        "atr": 0.0012457355052023433,
-        "atrPct": 2.7621629827102954,
-        "ema9": 0.044641671673705995,
-        "ema21": 0.04520639949792458,
-        "ema50": 0.04818747669758614,
-        "ema200": 0.053908702650978024,
-        "macdHist": 0.0005147330774441703,
-        "volumeRatio": 0.3630613379591694
+        "rsi": 67.93341539231173,
+        "adx": 25.34814857643177,
+        "atr": 0.001053239816006055,
+        "atrPct": 2.1543052076213027,
+        "ema9": 0.046630560023237434,
+        "ema21": 0.04602221844472999,
+        "ema50": 0.04759428867052492,
+        "ema200": 0.05318773574586896,
+        "macdHist": 0.0005595978257078478,
+        "volumeRatio": 2.969418251107313
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
