@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAtUtc": "2026-12-06T01:46:52.750Z",
+  "generatedAtUtc": "2026-12-06T10:35:04.114Z",
   "mode": "forward_signal_evaluation",
   "metricType": "signal_value_not_executable_trade_pnl",
   "symbols": [
@@ -18,10 +18,10 @@
   ],
   "feesPerSidePct": 0.1,
   "randomBaselineSeeds": 100,
-  "signalCount": 402,
-  "maturedOutcomeCount": 503,
+  "signalCount": 408,
+  "maturedOutcomeCount": 515,
   "newSignals": 6,
-  "newOutcomes": 4,
+  "newOutcomes": 12,
   "errors": [],
   "metrics": {
     "1h": {
@@ -48,15 +48,15 @@
         "sellCount": 24
       },
       "WAIT_NEAR_MISS": {
-        "samples": 145,
-        "hitRatePct": 34.48275862068966,
-        "avgNetDirectionalReturnPct": -0.29418185983643286,
-        "avgBuyAndHoldNetReturnPct": -0.12388502294157126,
-        "avgRandomDirectionNetReturnPct": -0.19749018867422918,
-        "excessVsBuyAndHoldPct": -0.17029683689486158,
-        "excessVsRandomPct": -0.09669167116220367,
+        "samples": 151,
+        "hitRatePct": 33.77483443708609,
+        "avgNetDirectionalReturnPct": -0.3149609611152328,
+        "avgBuyAndHoldNetReturnPct": -0.10204148190134307,
+        "avgRandomDirectionNetReturnPct": -0.1982243769256521,
+        "excessVsBuyAndHoldPct": -0.21291947921388973,
+        "excessVsRandomPct": -0.11673658418958072,
         "buyCount": 8,
-        "sellCount": 137
+        "sellCount": 143
       }
     },
     "4h": {
@@ -83,15 +83,15 @@
         "sellCount": 24
       },
       "WAIT_NEAR_MISS": {
-        "samples": 145,
-        "hitRatePct": 44.827586206896555,
-        "avgNetDirectionalReturnPct": -0.00410052318790575,
-        "avgBuyAndHoldNetReturnPct": -0.5254270395448026,
-        "avgRandomDirectionNetReturnPct": -0.17645383050295002,
-        "excessVsBuyAndHoldPct": 0.5213265163568969,
-        "excessVsRandomPct": 0.17235330731504428,
+        "samples": 151,
+        "hitRatePct": 43.70860927152318,
+        "avgNetDirectionalReturnPct": -0.05348872476224715,
+        "avgBuyAndHoldNetReturnPct": -0.4700943670827731,
+        "avgRandomDirectionNetReturnPct": -0.175948690219883,
+        "excessVsBuyAndHoldPct": 0.41660564232052594,
+        "excessVsRandomPct": 0.12245996545763585,
         "buyCount": 8,
-        "sellCount": 137
+        "sellCount": 143
       }
     },
     "24h": {
