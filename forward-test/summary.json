@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAtUtc": "2026-12-06T10:35:04.114Z",
+  "generatedAtUtc": "2026-12-06T19:23:55.885Z",
   "mode": "forward_signal_evaluation",
   "metricType": "signal_value_not_executable_trade_pnl",
   "symbols": [
@@ -18,10 +18,10 @@
   ],
   "feesPerSidePct": 0.1,
   "randomBaselineSeeds": 100,
-  "signalCount": 408,
-  "maturedOutcomeCount": 515,
+  "signalCount": 414,
+  "maturedOutcomeCount": 518,
   "newSignals": 6,
-  "newOutcomes": 12,
+  "newOutcomes": 3,
   "errors": [],
   "metrics": {
     "1h": {
@@ -118,15 +118,15 @@
         "sellCount": 24
       },
       "WAIT_NEAR_MISS": {
-        "samples": 141,
-        "hitRatePct": 49.645390070921984,
-        "avgNetDirectionalReturnPct": 1.1718549169893413,
-        "avgBuyAndHoldNetReturnPct": -1.5858183215425037,
-        "avgRandomDirectionNetReturnPct": -0.08527134209297572,
-        "excessVsBuyAndHoldPct": 2.757673238531845,
-        "excessVsRandomPct": 1.2571262590823171,
+        "samples": 144,
+        "hitRatePct": 48.61111111111111,
+        "avgNetDirectionalReturnPct": 1.1141483719070189,
+        "avgBuyAndHoldNetReturnPct": -1.5272647920727254,
+        "avgRandomDirectionNetReturnPct": -0.08581879729964335,
+        "excessVsBuyAndHoldPct": 2.6414131639797445,
+        "excessVsRandomPct": 1.1999671692066622,
         "buyCount": 8,
-        "sellCount": 133
+        "sellCount": 136
       }
     }
   },
