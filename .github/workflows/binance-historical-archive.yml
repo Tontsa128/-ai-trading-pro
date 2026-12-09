@@ -2,35 +2,6 @@ name: Binance historical candle archive
 
 on:
   workflow_dispatch:
-    inputs:
-      lookback_days:
-        description: "Target history window for all pairs and timeframes; fills missing older candles"
-        required: true
-        type: choice
-        options: ["600", "730", "900"]
-        default: "600"
-  schedule:
-    - cron: "13 * * * *"
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/binance-historical-archive.yml"
-      - "scripts/archive_binance_history.py"
-      - "scripts/historical-strategy-diagnostics.js"
-      - "scripts/higher-timeframe-sensitivity.js"
-      - "tests/test_historical_archive.py"
-      - "tests/historical-strategy-diagnostics.test.js"
-      - "tests/higher-timeframe-sensitivity.test.js"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/binance-historical-archive.yml"
-      - "scripts/archive_binance_history.py"
-      - "scripts/historical-strategy-diagnostics.js"
-      - "scripts/higher-timeframe-sensitivity.js"
-      - "tests/test_historical_archive.py"
-      - "tests/historical-strategy-diagnostics.test.js"
-      - "tests/higher-timeframe-sensitivity.test.js"
 
 permissions:
   contents: write
