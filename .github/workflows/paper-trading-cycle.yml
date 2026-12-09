@@ -1,16 +1,7 @@
 name: Paper trading data collection (2-hour cycle)
 
 on:
-  schedule:
-    - cron: "17 */2 * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/paper-trading-cycle.yml"
-      - "trading-engine.js"
-      - "public/trading-engine.js"
-      - "scripts/paper-trading-cycle.js"
 
 permissions:
   contents: write
