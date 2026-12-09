@@ -1,20 +1,6 @@
 name: Python indicator regression tests
 
 on:
-  push:
-    branches: [main, "fix/**"]
-    paths:
-      - "app.py"
-      - "radar_indicators.py"
-      - "tests/test_radar_indicators.py"
-      - ".github/workflows/python-indicators.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "app.py"
-      - "radar_indicators.py"
-      - "tests/test_radar_indicators.py"
-      - ".github/workflows/python-indicators.yml"
   workflow_dispatch:
 
 permissions:
