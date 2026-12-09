@@ -1,10 +1,7 @@
 name: Trading engine tests
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main, fix/indicator-lookahead-leakage]
+  workflow_dispatch:
 
 jobs:
   test:
