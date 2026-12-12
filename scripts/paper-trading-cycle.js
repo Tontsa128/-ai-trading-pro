@@ -110,21 +110,22 @@ function portfolioMark(state, prices) {
 }
 
 function drawdownMetrics(points) {
-  let peak = -Infinity, peakAt = null, troughAt = null, maxDrawdownPct = 0;
+  let peak = -Infinity, currentPeakAt = null, maxDrawdownPeakAt = null, maxDrawdownTroughAt = null, maxDrawdownPct = 0;
   let peakEquity = null, troughEquity = null;
   for (const point of Array.isArray(points) ? points : []) {
     const value = Number(point && point.equity);
     if (!Number.isFinite(value)) continue;
-    if (value > peak) { peak = value; peakAt = point.at; }
+    if (value > peak) { peak = value; currentPeakAt = point.at; }
     const drawdown = peak > 0 ? (peak - value) / peak * 100 : 0;
     if (drawdown > maxDrawdownPct) {
       maxDrawdownPct = drawdown;
       peakEquity = peak;
       troughEquity = value;
-      troughAt = point.at;
+      maxDrawdownPeakAt = currentPeakAt;
+      maxDrawdownTroughAt = point.at;
     }
   }
-  return { maxDrawdownPct, peakEquity, troughEquity, peakAt, troughAt };
+  return { maxDrawdownPct, peakEquity, troughEquity, peakAt: maxDrawdownPeakAt, troughAt: maxDrawdownTroughAt };
 }
 
 function sell(state, symbol, position, marketPrice, reason, time) {
