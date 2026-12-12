@@ -179,6 +179,9 @@ async function run() {
 
       const main = E.analyzeSeries(one);
       const candle = main.bar;
+      const candleAgeMs = Date.now() - candle.closeTime;
+      if (!Number.isFinite(candleAgeMs) || candleAgeMs < -5000) throw new Error("Invalid or future 1h candle timestamp.");
+      const candleFresh = candleAgeMs <= MAX_CANDLE_AGE_MS;
       const alignedFour = four.filter(bar => bar.closeTime <= candle.closeTime);
       const alignedDay = day.filter(bar => bar.closeTime <= candle.closeTime);
       if (alignedFour.length < 220 || alignedDay.length < 220) {
@@ -215,14 +218,14 @@ async function run() {
             break;
           }
         }
-        if (state.positions[symbol] && isNewDecision && signal.direction === "SELL" && market.fresh) {
+        if (state.positions[symbol] && isNewDecision && signal.direction === "SELL" && market.fresh && candleFresh) {
           const trade = sell(state, symbol, state.positions[symbol], market.bid, "Confirmed bearish signal", cycleAt);
           closedTrades.push(trade);
           action = "PAPER_SELL";
           reason = trade.reason;
         }
         if (state.positions[symbol] && action === "NO_ACTION") action = "HOLD";
-      } else if (isNewDecision && market.fresh && signal.direction === "BUY") {
+      } else if (isNewDecision && market.fresh && candleFresh && signal.direction === "BUY") {
         if (Object.keys(state.positions).length >= MAX_OPEN_POSITIONS) {
           action = "BLOCKED";
           reason = "Maximum " + MAX_OPEN_POSITIONS + " open paper positions.";
@@ -257,7 +260,6 @@ async function run() {
 
       if (isNewDecision) state.stats.signals[signal.direction] = (state.stats.signals[signal.direction] || 0) + 1;
       state.lastCandleTimeBySymbol[symbol] = Math.max(lastSeen, ...one.map(bar => bar.closeTime));
-      const candleAgeMs = Math.max(0, Date.now() - candle.closeTime);
       quoteAges.push(market.quoteAgeMs);
       candleAges.push(candleAgeMs);
       rows.push({
@@ -267,7 +269,7 @@ async function run() {
         marketAgeMs: market.quoteAgeMs, marketFresh: market.fresh,
         timeframe: "1h", confirmations: ["4h", "1d"],
         lastClosedCandleAt: new Date(candle.closeTime).toISOString(),
-        candleAgeMs, newClosedCandles: newBars.length,
+        candleAgeMs, candleFresh, newClosedCandles: newBars.length,
         signal: signal.direction, trendBias: signal.trendBias, higherBias: signal.higherBias,
         blockedBy: signal.blockingReasons, passed: signal.passed, total: signal.total,
         indicators: {
