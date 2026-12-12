@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { isPaperTelemetryPath, isDeploymentRelevantPath, shouldIgnoreBuild } = require("../scripts/vercel-ignore-build");
+const { isPaperTelemetryPath, isDeploymentRelevantPath, shouldIgnoreBuild, DUPLICATE_VERCEL_PROJECT_ID } = require("../scripts/vercel-ignore-build");
 
 for (const p of [
   "data/paper-state.json",
@@ -46,6 +46,8 @@ for (const p of [
 assert.equal(shouldIgnoreBuild("paper-data", ["public/index.html"]), true,
   "the dedicated paper-data branch must never produce a Vercel deployment");
 const deploymentConfig = require("../vercel.json");
+assert.deepEqual(deploymentConfig.regions, ["fra1"],
+  "serverless market-data proxies should run in Frankfurt for the European audience");
 assert.equal(deploymentConfig.git?.deploymentEnabled?.["paper-data"], false,
   "Vercel Git integration must not create deployments from paper-data commits");
 assert.equal(shouldIgnoreBuild("main", ["data/paper-state.json", "data/reports/cycle.md"]), true);
@@ -58,6 +60,10 @@ assert.equal(shouldIgnoreBuild("main", ["data/fast-paper-latest-5s.json", "publi
 assert.equal(shouldIgnoreBuild("main", ["README.md", "api/market.js"]), false,
   "API changes must still trigger a deploy");
 assert.equal(shouldIgnoreBuild("main", ["vercel.json"]), false);
+assert.equal(shouldIgnoreBuild("main", ["public/index.html"], DUPLICATE_VERCEL_PROJECT_ID), true,
+  "the retained duplicate Vercel project must never deploy this shared repository");
+assert.equal(shouldIgnoreBuild("main", ["public/index.html"], "prj_w6Ck8oLWoeqkbilKYAPJHYkJdZ1I"), false,
+  "the selected primary Vercel project must continue to build application changes");
 assert.equal(shouldIgnoreBuild("main", ["package.json"]), false);
 assert.equal(shouldIgnoreBuild("main", []), false,
   "an empty/unavailable diff must fail open and run the deployment");

@@ -9,5 +9,8 @@
     "deploymentEnabled": {
       "paper-data": false
     }
-  }
+  },
+  "regions": [
+    "fra1"
+  ]
 }
