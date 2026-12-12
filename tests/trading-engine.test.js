@@ -186,6 +186,12 @@ assert.ok(Math.abs(drawdownFixture.maxDrawdownPct - (70 / 1020 * 100)) < 1e-10,
   "drawdown metric must include a loss that occurs before the trade closes");
 assert.equal(drawdownFixture.peakAt, 3);
 assert.equal(drawdownFixture.troughAt, 4);
+const laterPeakFixture = E.drawdownMetrics([
+  {time:10,equity:1000},{time:11,equity:800},{time:12,equity:1200},{time:13,equity:1150}
+]);
+assert.equal(laterPeakFixture.peakAt, 10,
+  "maximum drawdown retains the peak immediately preceding its worst trough, not a later unrelated peak");
+assert.equal(laterPeakFixture.troughAt, 11);
 
 const bt = E.backtest(full, opts);
 assert.equal(bt.count, 0, "backtest without higher-timeframe data fails closed");
