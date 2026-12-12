@@ -165,6 +165,17 @@ async function run() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.mkdirSync(REPORTS_DIR, { recursive: true });
   const state = readState();
+  if (!state.lastSuccessfulCycleAt) {
+    const previousReportPath = path.join(DATA_DIR, "latest-report.json");
+    if (fs.existsSync(previousReportPath)) {
+      const previousReport = JSON.parse(fs.readFileSync(previousReportPath, "utf8"));
+      if (previousReport.mode === "paper" && Array.isArray(previousReport.symbols) &&
+          previousReport.symbols.length === SYMBOLS.length &&
+          Array.isArray(previousReport.errors) && previousReport.errors.length === 0) {
+        state.lastSuccessfulCycleAt = previousReport.generatedAtUtc || previousReport.cycleStartedAt || null;
+      }
+    }
+  }
   const rows = [], errors = [], closedTrades = [];
   const markPrices = {};
   const quoteAges = [], candleAges = [];
