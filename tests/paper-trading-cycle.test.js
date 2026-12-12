@@ -23,6 +23,11 @@ const laterPeak = P.drawdownMetrics([
 assert.equal(laterPeak.peakAt, "a");
 assert.equal(laterPeak.troughAt, "b");
 
+assert.equal(P.effectiveDirection("BUY", true, true), "BUY");
+assert.equal(P.effectiveDirection("BUY", false, true), "WAIT", "stale quotes must force WAIT");
+assert.equal(P.effectiveDirection("SELL", true, false), "WAIT", "stale candles must force WAIT");
+assert.equal(P.effectiveDirection("WAIT", true, true), "WAIT");
+
 const state = {
   cash: 900,
   positions: {
