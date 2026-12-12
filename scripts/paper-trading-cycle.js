@@ -109,6 +109,15 @@ function portfolioMark(state, prices) {
     unrealizedPnlNet: net - state.cash - openCostBasis };
 }
 
+function equityCurveWithDrawdown(points) {
+  let peak = -Infinity;
+  return (Array.isArray(points) ? points : []).map(point => {
+    const value = Number(point && point.equity);
+    if (Number.isFinite(value)) peak = Math.max(peak, value);
+    return { ...point, drawdownPct: peak > 0 && Number.isFinite(value) ? (peak - value) / peak * 100 : 0 };
+  });
+}
+
 function drawdownMetrics(points) {
   let peak = -Infinity, currentPeakAt = null, maxDrawdownPeakAt = null, maxDrawdownTroughAt = null, maxDrawdownPct = 0;
   let peakEquity = null, troughEquity = null;
@@ -279,7 +288,7 @@ async function run() {
   const markAt = new Date(cycleAt).toISOString();
   state.equityCurve.push({ at: markAt, equity: mark.netLiquidationEquity,
     grossEquity: mark.grossEquity, openPositions: Object.keys(state.positions).length });
-  state.equityCurve = state.equityCurve.slice(-5000);
+  state.equityCurve = equityCurveWithDrawdown(state.equityCurve).slice(-5000);
   const drawdown = drawdownMetrics(state.equityCurve);
   const realizedPnl = state.trades.filter(trade => Number.isFinite(trade.pnl))
     .reduce((sum, trade) => sum + trade.pnl, 0);
@@ -325,7 +334,7 @@ async function run() {
       maxDrawdownPeakEquity: drawdown.peakEquity,
       maxDrawdownTroughEquity: drawdown.troughEquity,
       maxDrawdownPeakAt: drawdown.peakAt, maxDrawdownTroughAt: drawdown.troughAt,
-      positions: state.positions
+      equityCurve: state.equityCurve, positions: state.positions
     },
     notes: [
       "Paper trading only: no private API keys and no real exchange orders.",
@@ -392,4 +401,4 @@ if (require.main === module) {
   run().catch(error => { console.error(error); process.exitCode = 1; });
 }
 
-module.exports = { grossEquity, portfolioMark, drawdownMetrics, sell, run };
+module.exports = { grossEquity, portfolioMark, drawdownMetrics, equityCurveWithDrawdown, sell, run };
