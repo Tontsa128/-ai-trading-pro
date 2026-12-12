@@ -92,6 +92,10 @@ async function getMarket(symbol) {
   return market;
 }
 
+function effectiveDirection(direction, quoteFresh, candleFresh) {
+  return quoteFresh && candleFresh && ["BUY", "SELL", "WAIT"].includes(direction) ? direction : "WAIT";
+}
+
 function grossEquity(state, prices) {
   return state.cash + Object.entries(state.positions).reduce((sum, [symbol, position]) =>
     sum + position.qty * (prices[symbol] || position.lastPrice || position.entry), 0);
@@ -192,6 +196,10 @@ async function run() {
         capital: state.cash, riskPct: 0.5, maxExposurePct: MAX_EXPOSURE_PCT,
         feePct: FEE_PCT, slippagePct: SLIPPAGE_PCT
       });
+      const decisionDirection = effectiveDirection(signal.direction, market.fresh, candleFresh);
+      const blockingReasons = (signal.blockingReasons || []).slice();
+      if (!market.fresh) blockingReasons.push("Market quote is stale; actionable signal blocked.");
+      if (!candleFresh) blockingReasons.push("Latest closed 1h candle is stale; actionable signal blocked.");
 
       const lastSeen = Number(state.lastCandleTimeBySymbol[symbol] || 0);
       const newBars = one.filter(bar => bar.closeTime > lastSeen);
@@ -205,7 +213,8 @@ async function run() {
       }
 
       let action = "NO_ACTION";
-      let reason = signal.reason;
+      let reason = decisionDirection === "WAIT" && (!market.fresh || !candleFresh)
+        ? "Stale quote/candle data; no paper action permitted." : signal.reason;
       if (position) {
         for (const closedBar of newBars) {
           if (closedBar.closeTime <= Number(position.entryCandleTime || 0)) continue;
@@ -218,14 +227,14 @@ async function run() {
             break;
           }
         }
-        if (state.positions[symbol] && isNewDecision && signal.direction === "SELL" && market.fresh && candleFresh) {
+        if (state.positions[symbol] && isNewDecision && decisionDirection === "SELL" && market.fresh && candleFresh) {
           const trade = sell(state, symbol, state.positions[symbol], market.bid, "Confirmed bearish signal", cycleAt);
           closedTrades.push(trade);
           action = "PAPER_SELL";
           reason = trade.reason;
         }
         if (state.positions[symbol] && action === "NO_ACTION") action = "HOLD";
-      } else if (isNewDecision && market.fresh && candleFresh && signal.direction === "BUY") {
+      } else if (isNewDecision && market.fresh && candleFresh && decisionDirection === "BUY") {
         if (Object.keys(state.positions).length >= MAX_OPEN_POSITIONS) {
           action = "BLOCKED";
           reason = "Maximum " + MAX_OPEN_POSITIONS + " open paper positions.";
@@ -258,7 +267,7 @@ async function run() {
         }
       }
 
-      if (isNewDecision) state.stats.signals[signal.direction] = (state.stats.signals[signal.direction] || 0) + 1;
+      if (isNewDecision) state.stats.signals[decisionDirection] = (state.stats.signals[decisionDirection] || 0) + 1;
       state.lastCandleTimeBySymbol[symbol] = Math.max(lastSeen, ...one.map(bar => bar.closeTime));
       quoteAges.push(market.quoteAgeMs);
       candleAges.push(candleAgeMs);
@@ -270,8 +279,8 @@ async function run() {
         timeframe: "1h", confirmations: ["4h", "1d"],
         lastClosedCandleAt: new Date(candle.closeTime).toISOString(),
         candleAgeMs, candleFresh, newClosedCandles: newBars.length,
-        signal: signal.direction, trendBias: signal.trendBias, higherBias: signal.higherBias,
-        blockedBy: signal.blockingReasons, passed: signal.passed, total: signal.total,
+        signal: decisionDirection, trendBias: signal.trendBias, higherBias: signal.higherBias,
+        blockedBy: blockingReasons, passed: signal.passed, total: signal.total,
         indicators: {
           rsi: candle.rsi, adx: candle.adx, atr: candle.atr, atrPct: candle.atrPct,
           ema9: candle.ema9, ema21: candle.ema21, ema50: candle.ema50,
@@ -403,4 +412,4 @@ if (require.main === module) {
   run().catch(error => { console.error(error); process.exitCode = 1; });
 }
 
-module.exports = { grossEquity, portfolioMark, drawdownMetrics, equityCurveWithDrawdown, sell, run };
+module.exports = { grossEquity, portfolioMark, drawdownMetrics, equityCurveWithDrawdown, effectiveDirection, sell, run };
