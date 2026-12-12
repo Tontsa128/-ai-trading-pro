@@ -236,7 +236,7 @@ function renderRisk(sig){
  '<div class="kv"><span>Arvioitu netto-tavoite kuluineen</span><strong>'+money(sig.estimatedGain)+'</strong></div>'+
  '<p class="sub">'+esc(sig.reason)+'</p>';
 }
-function renderEquityCurve(points){
+function renderEquityCurve(points,maxDrawdownPct,peakAt,troughAt){
  var target=$("btEquityCurve");
  if(!target)return;
  var rows=(Array.isArray(points)?points:[]).filter(function(p){return p.time!==null&&p.time!==undefined&&Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.equity))&&Number.isFinite(Number(p.drawdownPct));});
@@ -244,11 +244,22 @@ function renderEquityCurve(points){
   target.textContent="Kynttiläkohtainen arvokäyrä vaatii vähintään kaksi mark-to-market-havaintoa. Kauppojen puuttuminen ei ole näyttö kannattavuudesta.";
   return;
  }
- var count=Math.min(240,rows.length),sampled=[];
- for(var i=0;i<count;i++)sampled.push(rows[Math.round(i*(rows.length-1)/Math.max(1,count-1))]);
+ var count=Math.min(240,rows.length),indices=new Set();
+ for(var i=0;i<count;i++)indices.add(Math.round(i*(rows.length-1)/Math.max(1,count-1)));
+ var peakIndex=0,worstIndex=0;
+ for(var j=1;j<rows.length;j++){
+  if(Number(rows[j].equity)>Number(rows[peakIndex].equity))peakIndex=j;
+  if(Number(rows[j].drawdownPct)>Number(rows[worstIndex].drawdownPct))worstIndex=j;
+ }
+ indices.add(peakIndex);indices.add(worstIndex);
+ rows.forEach(function(point,index){
+  if(point.time===peakAt||point.time===troughAt)indices.add(index);
+ });
+ var sampled=Array.from(indices).sort(function(a,b){return a-b;}).map(function(index){return rows[index];});
  var values=sampled.map(function(p){return Number(p.equity);});
  var min=Math.min.apply(null,values),max=Math.max.apply(null,values),range=Math.max(max-min,Math.abs(max)*0.001,0.01);
- var maxDd=Math.max.apply(null,sampled.map(function(p){return Number(p.drawdownPct);}));
+ var measuredMaxDd=Number(maxDrawdownPct);
+ var maxDd=Number.isFinite(measuredMaxDd)?measuredMaxDd:Math.max.apply(null,rows.map(function(p){return Number(p.drawdownPct);}));
  var ddScale=Math.max(maxDd,0.01);
  var equityPoints=sampled.map(function(p,i){
   var x=24+i*592/Math.max(1,sampled.length-1),y=14+(max-Number(p.equity))/range*82;
@@ -271,7 +282,7 @@ function renderEquityCurve(points){
  '<div class="sub" style="margin-top:6px">Alku: '+money(first.equity)+' · loppu: '+money(last.equity)+' · korkein arvopiste: '+money(peakPoint.equity)+' · suurin lasku: '+fmt(maxDd,2)+'%'+(worst.time?' ('+esc(new Date(worst.time).toISOString().slice(0,16).replace("T"," "))+ ' UTC)':'')+'</div>';
 }
 function renderBacktest(result){
- renderEquityCurve(result.equityCurve);
+ renderEquityCurve(result.equityCurve,result.maxDrawdownPct,result.maxDrawdownPeakAt,result.maxDrawdownTroughAt);
  var enough=result.count>=100;
  $("btTrades").textContent=String(result.count);
  $("btWin").textContent=enough?fmt(result.winRate,1)+"%":"Tuloksia ei näytetä, koska otos on liian pieni.";
