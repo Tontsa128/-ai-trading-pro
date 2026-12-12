@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   // Shared decision-core contract; bump only with browser/collector parity tests.
-  var ENGINE_VERSION = "rr-core-2026.12.12.2";
+  var ENGINE_VERSION = "rr-core-2026.12.12.3";
   var PERIOD = 14;
   var MIN_VOLUME_RATIO = 0.5;
   var MIN_LEVEL_CLEARANCE_ATR = 0.5;
