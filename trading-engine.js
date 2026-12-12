@@ -297,11 +297,12 @@
         bar.high < bar.low || !(stop > 0) || !(target > stop)) return null;
     // A stop-market order can gap through its trigger; do not pretend it fills at stop.
     if (bar.open < stop) return {price: bar.open, cause: "Stop-loss gap"};
-    // A target limit is considered filled at the target when the market opens through it.
-    if (bar.open >= target) return {price: target, cause: "Tavoite"};
-    // If both levels are touched within one OHLC bar, conservatively assume stop first.
-    if (bar.low <= stop) return {price: stop, cause: bar.high >= target ? "Stop-first ambiguous candle" : "Stop-loss"};
-    if (bar.high >= target) return {price: target, cause: "Tavoite"};
+    // If both barriers are touched within one OHLC bar, the stop wins even if the candle opened above target.
+    const hitStop = bar.low <= stop;
+    const hitTarget = bar.high >= target;
+    if (hitStop) return {price: stop, cause: hitTarget ? "Stop-first ambiguous candle" : "Stop-loss"};
+    // A target limit is conservatively filled at target, never at an improved opening price.
+    if (bar.open >= target || hitTarget) return {price: target, cause: "Tavoite"};
     return null;
   }
 
