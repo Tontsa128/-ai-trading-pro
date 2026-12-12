@@ -56,4 +56,23 @@ assert.equal(E.findFutureClose(bars, 1000, 0.0000001, 3000).close, 101,
   "the outcome uses the first candle closing after the requested horizon");
 assert.equal(E.findFutureClose(bars, 3000, 1, 3000), null);
 
+
+const freshReport = E.buildDataFreshness({
+  errors:[], quoteAges:[100,200], candleAges:[60000,120000], symbolCount:2,
+  startedAtUtc:"2026-12-12T10:00:00.000Z",
+  generatedAtUtc:"2026-12-12T10:00:03.000Z",
+  previousLastSuccessfulAtUtc:"2026-12-12T09:00:00.000Z"
+});
+assert.equal(freshReport.status, "fresh");
+assert.equal(freshReport.lastSuccessfulRunAtUtc, "2026-12-12T10:00:03.000Z");
+const staleReport = E.buildDataFreshness({
+  errors:[], quoteAges:[31000,200], candleAges:[60000,120000], symbolCount:2,
+  startedAtUtc:"2026-12-12T11:00:00.000Z",
+  generatedAtUtc:"2026-12-12T11:00:03.000Z",
+  previousLastSuccessfulAtUtc:"2026-12-12T10:00:03.000Z"
+});
+assert.equal(staleReport.status, "stale-or-partial");
+assert.equal(staleReport.lastSuccessfulRunAtUtc, "2026-12-12T10:00:03.000Z",
+  "a failed or stale run must preserve the previous successful run timestamp");
+
 console.log("OK: forward signal returns, WAIT near-misses, fees and baselines.");
