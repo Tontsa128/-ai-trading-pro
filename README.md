@@ -100,7 +100,7 @@ Run adapter regression tests with `npm test`. Tests use injected responses and d
 
 ## Canonical engine and hybrid shadow evaluation
 
-- Versioned decision core: `public/trading-engine.js` (`rr-core-2026.12.12.3`). Browser, scheduled paper collector and historical diagnostics use the same file. Reports include engine version and Git commit SHA.
+- Versioned decision core: `public/trading-engine.js` (`rr-core-2026.12.12.4`). Browser, scheduled paper collector and historical diagnostics use the same file. Reports include engine version and Git commit SHA.
 - The two-hour paper workflow checks out application code from `main` and mounts `paper-data` only as a persistent data worktree.
 - Historical backtests record mark-to-market equity at every closed candle while a position is open. Maximum drawdown includes interim losses and estimated round-trip friction. The report stores the full equity curve with a drawdown percentage at each point, plus the peak/trough timestamps. The dashboard renders the per-candle equity and drawdown series after a historical test.
 - Paper reports include gross equity, net liquidation equity, estimated exit costs, mark-to-market drawdown, quote/candle age and last successful collection time. Stale or partial data is explicitly reported; stale quotes cannot create a new paper entry.
