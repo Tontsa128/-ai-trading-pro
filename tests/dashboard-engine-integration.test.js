@@ -11,6 +11,8 @@ assert.ok(canonical, "canonical trading engine must load in Node without a DOM")
 require("../public/trading-engine.js");
 const deployed = global.TradingEngine;
 assert.ok(deployed, "deployed dashboard engine must load without starting browser-only code");
+assert.equal(deployed.version, canonical.version, "browser and collector engine versions must be identical");
+assert.equal(typeof deployed.drawdownMetrics, "function", "deployed engine exposes mark-to-market drawdown diagnostics");
 assert.equal(typeof deployed.fastReaction, "function",
   "deployed engine must include the tested fast reaction scorer");
 assert.equal(typeof deployed.resolveLongExit, "function",
