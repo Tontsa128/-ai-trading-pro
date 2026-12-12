@@ -186,6 +186,11 @@ assert.ok(Math.abs(drawdownFixture.maxDrawdownPct - (70 / 1020 * 100)) < 1e-10,
   "drawdown metric must include a loss that occurs before the trade closes");
 assert.equal(drawdownFixture.peakAt, 3);
 assert.equal(drawdownFixture.troughAt, 4);
+const annotatedCurve = E.equityCurveWithDrawdown([
+  {time:1,equity:1000},{time:2,equity:800},{time:3,equity:900}
+]);
+assert.deepEqual(annotatedCurve.map(x => x.drawdownPct), [0,20,10],
+  "equity curve reports drawdown at each closed-candle mark");
 const laterPeakFixture = E.drawdownMetrics([
   {time:10,equity:1000},{time:11,equity:800},{time:12,equity:1200},{time:13,equity:1150}
 ]);
