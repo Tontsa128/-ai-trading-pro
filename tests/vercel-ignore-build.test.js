@@ -46,6 +46,8 @@ for (const p of [
 assert.equal(shouldIgnoreBuild("paper-data", ["public/index.html"]), true,
   "the dedicated paper-data branch must never produce a Vercel deployment");
 const deploymentConfig = require("../vercel.json");
+assert.deepEqual(deploymentConfig.regions, ["fra1"],
+  "serverless market-data proxies should run in Frankfurt for the European audience");
 assert.equal(deploymentConfig.git?.deploymentEnabled?.["paper-data"], false,
   "Vercel Git integration must not create deployments from paper-data commits");
 assert.equal(shouldIgnoreBuild("main", ["data/paper-state.json", "data/reports/cycle.md"]), true);
