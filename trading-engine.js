@@ -2,6 +2,7 @@
    No exchange orders are sent. This is not an AI model or a guarantee of returns. */
 (function (root) {
   "use strict";
+  // Shared decision-core contract; bump only with browser/collector parity tests.
   var ENGINE_VERSION = "rr-core-2026.12.12.1";
   var PERIOD = 14;
   var MIN_VOLUME_RATIO = 0.5;
