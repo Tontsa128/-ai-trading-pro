@@ -336,9 +336,12 @@
       return lo-1;
     }
     var higherIndexes=higherBars.map(function(){return -1;}),higherCache=higherBars.map(function(){return null;});
-    for(var i=startIndex;i<bars.length-2;i++){
+    for(var i=startIndex;i<bars.length;i++){
       if(i<=inPositionUntil)continue;
-      var b=bars[i],main;
+      var b=bars[i];
+      equityCurve.push({time:Number.isFinite(b.closeTime)?b.closeTime:b.time,equity:equity});
+      if(i>=bars.length-2)continue;
+      var main;
       try{main=analyzeSeriesAt(bars,i,true);}catch(_){continue;}
       // This backtest opens long-only spot positions, so no BUY core means no entry is possible.
       if(!main.longCore)continue;
