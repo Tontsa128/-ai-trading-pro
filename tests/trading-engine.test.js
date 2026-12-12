@@ -179,11 +179,21 @@ assert.equal(stale.direction, "WAIT", "stale market data must force WAIT");
 if (signal.direction === "BUY") assert.ok(signal.qty > 0, "a buy has a positive risk-sized quantity");
 if (signal.direction === "SELL") assert.equal(signal.qty, 0, "spot sell size is never invented without holdings");
 
+const drawdownFixture = E.drawdownMetrics([
+  {time:1,equity:1000},{time:2,equity:980},{time:3,equity:1020},{time:4,equity:950}
+]);
+assert.ok(Math.abs(drawdownFixture.maxDrawdownPct - (70 / 1020 * 100)) < 1e-10,
+  "drawdown metric must include a loss that occurs before the trade closes");
+assert.equal(drawdownFixture.peakAt, 3);
+assert.equal(drawdownFixture.troughAt, 4);
+
 const bt = E.backtest(full, opts);
 assert.equal(bt.count, 0, "backtest without higher-timeframe data fails closed");
 assert.ok(Number.isFinite(bt.netPnl) && Number.isFinite(bt.maxDrawdownPct), "backtest metrics are finite");
 const alignedBt = E.backtest(full, {...opts, higherSeries: [full, full]});
 assert.ok(Number.isFinite(alignedBt.netPnl) && Number.isFinite(alignedBt.maxDrawdownPct), "aligned backtest metrics are finite");
+assert.ok(Array.isArray(alignedBt.equityCurve), "backtest exposes a candle-by-candle mark-to-market equity curve");
+assert.equal(E.version, "rr-core-2026.12.12.1", "engine version is explicit and reportable");
 
 assert.deepEqual(E.resolveLongExit(
   {open: 95, high: 97, low: 94, close: 96}, 98, 103),
