@@ -13,6 +13,15 @@ const deployed = global.TradingEngine;
 assert.ok(deployed, "deployed dashboard engine must load without starting browser-only code");
 assert.equal(deployed.version, canonical.version, "browser and collector engine versions must be identical");
 assert.equal(typeof deployed.drawdownMetrics, "function", "deployed engine exposes mark-to-market drawdown diagnostics");
+
+const fs = require("node:fs");
+const path = require("node:path");
+const serverEngineSource = fs.readFileSync(path.join(__dirname, "../trading-engine.js"), "utf8");
+const browserEngineSource = fs.readFileSync(path.join(__dirname, "../public/trading-engine.js"), "utf8");
+const serverCore = serverEngineSource.slice(0, serverEngineSource.indexOf("  /* Live scalping layer")).trimEnd();
+const browserCore = browserEngineSource.slice(0, browserEngineSource.indexOf("\n})(typeof window !== \"undefined\" ? window : globalThis);")).trimEnd();
+assert.equal(serverCore, browserCore,
+  "pure server/collector and browser decision-engine source must remain byte-identical; only runtime wrappers may differ");
 assert.equal(typeof deployed.fastReaction, "function",
   "deployed engine must include the tested fast reaction scorer");
 assert.equal(typeof deployed.resolveLongExit, "function",
