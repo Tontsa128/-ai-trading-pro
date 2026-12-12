@@ -1,6 +1,8 @@
 name: Forward signal quality evaluation
 
 on:
+  schedule:
+    - cron: "29 * * * *"
   workflow_dispatch:
 
 permissions:
