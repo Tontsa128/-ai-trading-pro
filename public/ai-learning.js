@@ -87,9 +87,11 @@
       } else if (!model.modelReady) {
         statusText = "KERÄÄ RIITTÄVÄÄ OPETUSAINEISTOA";
         note = "Varjomalli ei vielä täytä vähimmäisvaatimuksia (80 havaintoa ja vähintään 20 esimerkkiä kummastakin tulosluokasta).";
+        statusClass = "status";
       } else if (model.performanceStatus !== "shadow-evaluation") {
         statusText = "MALLI KOULUTETTU · OOS-ARVIO KESKEN";
         note = "Malli tuottaa tutkimuspisteitä, mutta myöhemmin kypsyneitä neljän tunnin tuloksia ei ole vielä riittävästi vertailuun.";
+        statusClass = "status";
       } else {
         statusText = "VARJOMALLIN WALK-FORWARD-ARVIO KÄYTETTÄVISSÄ";
         note = "Vertailu koskee korkean ja matalan varjopisteen neljän tunnin tuloksia. Pisteet eivät ole todennäköisyyksiä eivätkä muuta BUY/WAIT/SELL-signaalia.";
