@@ -13,6 +13,11 @@ assert.ok(Math.abs(dd.maxDrawdownPct - (70 / 1020 * 100)) < 1e-10,
   "drawdown must be measured from the highest prior mark-to-market equity to the subsequent trough");
 assert.equal(dd.peakAt, "c");
 assert.equal(dd.troughAt, "d");
+const laterPeak = P.drawdownMetrics([
+  {at:"a",equity:1000},{at:"b",equity:800},{at:"c",equity:1200},{at:"d",equity:1150}
+]);
+assert.equal(laterPeak.peakAt, "a");
+assert.equal(laterPeak.troughAt, "b");
 
 const state = {
   cash: 900,
