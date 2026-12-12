@@ -305,15 +305,15 @@
   }
 
   function drawdownMetrics(points) {
-    var peak=-Infinity,peakAt=null,troughAt=null,maxDrawdownPct=0,peakValue=null,troughValue=null;
+    var peak=-Infinity,currentPeakAt=null,maxDrawdownPeakAt=null,maxDrawdownTroughAt=null,maxDrawdownPct=0,peakValue=null,troughValue=null;
     (Array.isArray(points)?points:[]).forEach(function(point){
       var value=Number(point&&point.equity);
       if(!Number.isFinite(value))return;
-      if(value>peak){peak=value;peakAt=point.time;}
+      if(value>peak){peak=value;currentPeakAt=point.time;}
       var dd=peak>0?(peak-value)/peak*100:0;
-      if(dd>maxDrawdownPct){maxDrawdownPct=dd;peakValue=peak;troughValue=value;troughAt=point.time;}
+      if(dd>maxDrawdownPct){maxDrawdownPct=dd;peakValue=peak;troughValue=value;maxDrawdownPeakAt=currentPeakAt;maxDrawdownTroughAt=point.time;}
     });
-    return {maxDrawdownPct:maxDrawdownPct,peakEquity:peakValue,troughEquity:troughValue,peakAt:peakAt,troughAt:troughAt};
+    return {maxDrawdownPct:maxDrawdownPct,peakEquity:peakValue,troughEquity:troughValue,peakAt:maxDrawdownPeakAt,troughAt:maxDrawdownTroughAt};
   }
 
   function backtest(series,options){
