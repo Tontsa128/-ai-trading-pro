@@ -156,8 +156,10 @@ async function getMarket(symbol) {
     getJson("/api/v3/ticker/bookTicker?symbol=" + symbol)
   ]);
   const market = { price: Number(ticker.lastPrice), closeTime: Number(ticker.closeTime), bid: Number(book.bidPrice), ask: Number(book.askPrice), change24hPct: Number(ticker.priceChangePercent) };
-  if (![market.price, market.closeTime, market.bid, market.ask].every(Number.isFinite) || market.price <= 0 || market.bid <= 0 || market.ask < market.bid) {
-    throw new Error("Invalid or stale market quote");
+  if (![market.price, market.closeTime, market.bid, market.ask].every(Number.isFinite) ||
+      market.price <= 0 || market.closeTime <= 0 || market.closeTime > Date.now() + 5000 ||
+      market.bid <= 0 || market.ask < market.bid) {
+    throw new Error("Invalid, future-dated or stale market quote");
   }
   return market;
 }
