@@ -317,6 +317,15 @@
     return {maxDrawdownPct:maxDrawdownPct,peakEquity:peakValue,troughEquity:troughValue,peakAt:maxDrawdownPeakAt,troughAt:maxDrawdownTroughAt};
   }
 
+  function equityCurveWithDrawdown(points) {
+    var peak=-Infinity;
+    return (Array.isArray(points)?points:[]).map(function(point){
+      var value=Number(point&&point.equity);
+      if(Number.isFinite(value))peak=Math.max(peak,value);
+      return Object.assign({},point,{drawdownPct:peak>0&&Number.isFinite(value)?(peak-value)/peak*100:0});
+    });
+  }
+
   function backtest(series,options){
     var opts=Object.assign({},COST_DEFAULTS,options||{}),rawSeries=Array.isArray(series)?series:[],bars=rawSeries.length&&Object.prototype.hasOwnProperty.call(rawSeries[0],"ema200")?rawSeries:enrich(rawSeries),startCapital=Math.max(100,number(opts.capital)||10000),equity=startCapital,trades=[],equityCurve=[{time:null,equity:startCapital}];
     var riskPct=Math.max(0,Math.min(1,number(opts.riskPct)||0.5))/100,exposurePct=Math.max(1,Math.min(100,number(opts.maxExposurePct)||25))/100,rawHigher=Array.isArray(opts.higherSeries)?opts.higherSeries:[],higherBars=rawHigher.map(function(s){return s&&s.length&&Object.prototype.hasOwnProperty.call(s[0],"ema200")?s:enrich(s||[]);}),assumedSpreadRaw=number(opts.assumedSpreadPct),assumedSpreadPct=Math.max(0,Number.isFinite(assumedSpreadRaw)?assumedSpreadRaw:0.10),friction=estimatePerSideFriction(opts.feePct,opts.slippagePct,assumedSpreadPct),requestedStart=Number(opts.startIndex),startIndex=Number.isInteger(requestedStart)?Math.max(220,Math.min(bars.length-2,requestedStart)):220,inPositionUntil=-1;
@@ -367,10 +376,11 @@
       trades.push({entryTime:entryBar.time,exitTime:bars[exitIndex].time,entry:entry,exit:exit,stop:stop,target:target,qty:qty,pnl:pnl,returnPct:before>0?pnl/before*100:0,cause:cause,win:pnl>0,costs:costs});
       inPositionUntil=exitIndex;
     }
+    equityCurve=equityCurveWithDrawdown(equityCurve);
     var wins=trades.filter(function(t){return t.win;}),losses=trades.filter(function(t){return !t.win;}),grossWins=wins.reduce(function(a,t){return a+t.pnl;},0),grossLoss=Math.abs(losses.reduce(function(a,t){return a+t.pnl;},0)),dd=drawdownMetrics(equityCurve);
     return {trades:trades,count:trades.length,wins:wins.length,winRate:trades.length?wins.length/trades.length*100:0,startIndex:startIndex,startCapital:startCapital,endEquity:equity,netPnl:equity-startCapital,netPct:(equity/startCapital-1)*100,maxDrawdownPct:dd.maxDrawdownPct,maxDrawdownPeakEquity:dd.peakEquity,maxDrawdownTroughEquity:dd.troughEquity,maxDrawdownPeakAt:dd.peakAt,maxDrawdownTroughAt:dd.troughAt,equityCurve:equityCurve,profitFactor:grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:0),assumedSpreadPct:assumedSpreadPct,roundTripCostPct:estimateRoundTripFriction(opts.feePct,opts.slippagePct,assumedSpreadPct)*100,note:"Suljettujen kynttilöiden long-only spot-koe. Indikaattorit lasketaan historiasta kerran ja päätökset käsitellään aikajärjestyksessä; korkeammat aikavälit rajataan aina päätöshetkeen. Sama kulufunktio veloittaa osto- ja myyntipuolen. Historiallinen tulos ei ennusta tulevaa."};
   }
-  root.TradingEngine={version:ENGINE_VERSION,drawdownMetrics:drawdownMetrics,parseKlines:parseKlines,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,defaults:COST_DEFAULTS};
+  root.TradingEngine={version:ENGINE_VERSION,drawdownMetrics:drawdownMetrics,equityCurveWithDrawdown:equityCurveWithDrawdown,parseKlines:parseKlines,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,defaults:COST_DEFAULTS};
 })(typeof window !== "undefined" ? window : globalThis);
 
 /* Rahasampo mobile chart fallback */
