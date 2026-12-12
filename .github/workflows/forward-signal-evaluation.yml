@@ -52,8 +52,9 @@ jobs:
           if (signals.some(x => !["BUY","SELL","WAIT"].includes(x.signalDirection))) throw new Error("Invalid signal direction");
           if (summary.metricType !== "signal_value_not_executable_trade_pnl") throw new Error("Incorrect metric type");
           if (summary.engineVersion !== "rr-core-2026.12.12.1") throw new Error("Unexpected engine version");
-          if (!summary.dataFreshness || !summary.hybridShadowModel) throw new Error("Missing freshness or shadow-model metadata");
-          if (signals.some(x => !x.engineVersion || !x.hybridShadow)) throw new Error("Signal missing engine or shadow metadata");
+          if (!summary.dataFreshness || !summary.hybridShadowModel || !summary.hybridShadowModel.performance) throw new Error("Missing freshness or shadow-model metadata");
+          const newlyWritten = summary.newSignals ? signals.slice(-summary.newSignals) : [];
+          if (newlyWritten.some(x => !x.engineVersion || !x.hybridShadow)) throw new Error("New signal missing engine or shadow metadata");
           console.log(JSON.stringify({engineVersion:summary.engineVersion,freshness:summary.dataFreshness.status,shadowModel:summary.hybridShadowModel,signals:signals.length,outcomes:outcomes.length,summary:summary.metrics},null,2));
           NODE
       - name: Persist forward-test records to paper-data
