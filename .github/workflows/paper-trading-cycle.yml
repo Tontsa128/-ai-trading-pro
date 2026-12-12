@@ -38,7 +38,7 @@ jobs:
         run: |
           node --check scripts/paper-trading-cycle.js
           node tests/paper-trading-cycle.test.js
-          node -e "global.window=global; require('./public/trading-engine.js'); const e=global.TradingEngine; if(!e || e.version!=='rr-core-2026.12.12.1' || typeof e.evaluateSignal!=='function' || typeof e.resolveLongExit!=='function') throw new Error('Canonical engine missing or version mismatch'); console.log('Canonical engine '+e.version+' validated')"
+          node -e "global.window=global; require('./public/trading-engine.js'); const e=global.TradingEngine; if(!e || e.version!=='rr-core-2026.12.12.2' || typeof e.evaluateSignal!=='function' || typeof e.resolveLongExit!=='function') throw new Error('Canonical engine missing or version mismatch'); console.log('Canonical engine '+e.version+' validated')"
 
       - name: Collect Binance Spot data and run canonical paper cycle
         run: node scripts/paper-trading-cycle.js --data-dir ../paper-data/data
@@ -50,7 +50,7 @@ jobs:
           const state = JSON.parse(fs.readFileSync("../paper-data/data/paper-state.json", "utf8"));
           const report = JSON.parse(fs.readFileSync("../paper-data/data/latest-report.json", "utf8"));
           if (state.mode !== "paper" || report.mode !== "paper") throw new Error("Paper-only state/report required");
-          if (report.engineVersion !== "rr-core-2026.12.12.1") throw new Error("Unexpected engine version");
+          if (report.engineVersion !== "rr-core-2026.12.12.2") throw new Error("Unexpected engine version");
           if (!Array.isArray(report.symbols) || !report.dataFreshness || !Array.isArray(report.portfolio.equityCurve)) throw new Error("Missing market, freshness or equity-curve report");
           if (report.dataFreshness.status === "fresh" && !report.dataFreshness.lastSuccessfulCycleAtUtc) throw new Error("Fresh paper cycle is missing its successful timestamp");
           if (!Number.isFinite(report.portfolio.maxDrawdownPct)) throw new Error("Invalid mark-to-market drawdown metric");
