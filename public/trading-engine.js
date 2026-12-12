@@ -294,7 +294,7 @@
 
   function resolveLongExit(bar, stop, target) {
     if (!bar || ![bar.open, bar.high, bar.low, stop, target].every(Number.isFinite) ||
-        !(stop > 0) || !(target > stop)) return null;
+        bar.high < bar.low || !(stop > 0) || !(target > stop)) return null;
     // A stop-market order can gap through its trigger; do not pretend it fills at stop.
     if (bar.open < stop) return {price: bar.open, cause: "Stop-loss gap"};
     // A target limit is considered filled at the target when the market opens through it.
