@@ -112,4 +112,39 @@ function predictShadow(model, signal) {
     label: "Uncalibrated research score; not a probability and not used for trading decisions." };
 }
 
-module.exports = { MODEL_VERSION, featureVector, trainShadowModel, predictShadow };
+
+function summarizeShadowPerformance(signals, outcomes) {
+  const byId = new Map((Array.isArray(signals) ? signals : []).map(signal => [signal.signalId, signal]));
+  const rows = [];
+  for (const outcome of Array.isArray(outcomes) ? outcomes : []) {
+    if (!outcome || outcome.horizonHours !== 4 ||
+        outcome.metricType !== "signal_value_not_executable_trade_pnl" ||
+        !Number.isFinite(Number(outcome.netDirectionalReturnPct))) continue;
+    const signal = byId.get(outcome.signalId);
+    const score = Number(signal && signal.hybridShadow && signal.hybridShadow.scorePct);
+    if (!signal || !["BUY", "SELL"].includes(signal.signalDirection) ||
+        !signal.hybridShadow || signal.hybridShadow.status !== "shadow-only" ||
+        !Number.isFinite(score)) continue;
+    rows.push({ score, positive: Number(outcome.netDirectionalReturnPct) > 0,
+      netReturnPct: Number(outcome.netDirectionalReturnPct) });
+  }
+  rows.sort((a, b) => a.score - b.score);
+  const quartileSize = Math.floor(rows.length / 4);
+  const summarize = subset => ({
+    samples: subset.length,
+    hitRatePct: subset.length ? subset.filter(row => row.positive).length / subset.length * 100 : null,
+    avgNetReturnPct: subset.length ? subset.reduce((sum, row) => sum + row.netReturnPct, 0) / subset.length : null
+  });
+  const bottom = quartileSize ? rows.slice(0, quartileSize) : [];
+  const top = quartileSize ? rows.slice(-quartileSize) : [];
+  return {
+    status: rows.length >= 40 && quartileSize >= 10 ? "shadow-evaluation" : "insufficient-evaluation-samples",
+    horizonHours: 4, samples: rows.length,
+    overall: summarize(rows), bottomScoreQuartile: summarize(bottom), topScoreQuartile: summarize(top),
+    topMinusBottomHitRatePct: top.length && bottom.length
+      ? summarize(top).hitRatePct - summarize(bottom).hitRatePct : null,
+    note: "Walk-forward shadow ranking diagnostic only. Scores are uncalibrated, are not probabilities, and never affect BUY/WAIT/SELL."
+  };
+}
+
+module.exports = { MODEL_VERSION, featureVector, trainShadowModel, predictShadow, summarizeShadowPerformance };
