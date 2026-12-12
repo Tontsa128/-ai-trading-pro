@@ -16,18 +16,27 @@
     return Number.isFinite(n) ? n : null;
   }
 
-  function normalizeSummary(summary) {
+  function normalizeSummary(summary, nowMs) {
     if (!summary || typeof summary !== "object") return { ...DEFAULT };
     const freshness = summary.dataFreshness || {};
     const model = summary.hybridShadowModel || {};
     const performance = model.performance || {};
     const top = performance.topScoreQuartile || {};
     const bottom = performance.bottomScoreQuartile || {};
+    const generatedAtMs = Date.parse(summary.generatedAtUtc || "");
+    const currentTime = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const legacyReport = summary.mode === "forward_signal_evaluation" && Number.isFinite(generatedAtMs);
+    const legacyErrors = Array.isArray(summary.errors) ? summary.errors.length : 0;
+    const inferredStatus = legacyReport && legacyErrors === 0 &&
+      generatedAtMs <= currentTime + 5000 && currentTime - generatedAtMs <= 2 * 60 * 60 * 1000
+      ? "fresh" : "stale-or-partial";
+    const lastSuccess = freshness.lastSuccessfulRunAtUtc ||
+      (legacyReport && legacyErrors === 0 ? summary.generatedAtUtc : null);
     return {
-      available: Boolean(summary.engineVersion && model.version),
+      available: Boolean((summary.engineVersion && model.version) || legacyReport),
       engineVersion: String(summary.engineVersion || "—"),
-      dataStatus: String(freshness.status || "unknown"),
-      lastSuccessfulRunAtUtc: freshness.lastSuccessfulRunAtUtc || null,
+      dataStatus: String(freshness.status || inferredStatus),
+      lastSuccessfulRunAtUtc: lastSuccess,
       modelVersion: String(model.version || "—"),
       modelReady: model.ready === true,
       trainingSamples: numeric(model.samples),
