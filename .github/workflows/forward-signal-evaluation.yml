@@ -53,6 +53,7 @@ jobs:
           if (summary.metricType !== "signal_value_not_executable_trade_pnl") throw new Error("Incorrect metric type");
           if (summary.engineVersion !== "rr-core-2026.12.12.1") throw new Error("Unexpected engine version");
           if (!summary.dataFreshness || !summary.hybridShadowModel || !summary.hybridShadowModel.performance) throw new Error("Missing freshness or shadow-model metadata");
+          if (summary.dataFreshness.status === "fresh" && !summary.dataFreshness.lastSuccessfulRunAtUtc) throw new Error("Fresh forward run is missing its successful timestamp");
           const newlyWritten = summary.newSignals ? signals.slice(-summary.newSignals) : [];
           if (newlyWritten.some(x => !x.engineVersion || !x.hybridShadow)) throw new Error("New signal missing engine or shadow metadata");
           console.log(JSON.stringify({engineVersion:summary.engineVersion,freshness:summary.dataFreshness.status,shadowModel:summary.hybridShadowModel,signals:signals.length,outcomes:outcomes.length,summary:summary.metrics},null,2));
