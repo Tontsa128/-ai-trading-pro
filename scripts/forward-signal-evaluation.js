@@ -5,6 +5,7 @@
 global.window = global;
 require("../public/trading-engine.js");
 const E = global.TradingEngine;
+const HybridShadow = require("./hybrid-shadow-model.js");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -190,6 +191,9 @@ async function run(dataDir) {
   const knownOutcomes = new Set(outcomes.map(x => x.signalId + "|" + x.horizonHours));
   const newSignals = [];
   const newOutcomes = [];
+  // Train strictly on outcomes that existed before this run; current-run labels are never fed back.
+  const shadowModel = HybridShadow.trainShadowModel(signals, outcomes);
+  const quoteAges = [];
   const runStartedAt = new Date().toISOString();
 
   for (const symbol of SYMBOLS) {
@@ -207,6 +211,7 @@ async function run(dataDir) {
       if (alignedFour.length < 220 || alignedDay.length < 220) throw new Error("Insufficient higher-timeframe candles aligned to the signal close");
       const higher = [E.analyzeSeries(alignedFour), E.analyzeSeries(alignedDay)];
       const evaluated = E.evaluateSignal(main, higher, market, { feePct: FEE_PER_SIDE_PCT, slippagePct: 0.05 });
+      quoteAges.push(Math.max(0, evaluationNowMs - market.closeTime));
       const watchDirection = deriveWatchDirection(evaluated);
       const id = hash(symbol + "|" + signalCandle.closeTime);
       if (!knownSignals.has(id)) {
@@ -242,8 +247,12 @@ async function run(dataDir) {
           },
           feePerSidePct: FEE_PER_SIDE_PCT,
           confidenceDefinition: "checklist pass percentage; diagnostic completeness only, not a probability of success",
-          metricType: "signal_value_not_executable_trade_pnl"
+          metricType: "signal_value_not_executable_trade_pnl",
+          engineVersion: E.version || "unknown",
+          engineCommitSha: process.env.GITHUB_SHA || null,
+          quoteAgeMs: Math.max(0, evaluationNowMs - market.closeTime)
         };
+        record.hybridShadow = HybridShadow.predictShadow(shadowModel, record);
         newSignals.push(record);
         knownSignals.add(id);
       }
@@ -275,6 +284,23 @@ async function run(dataDir) {
     generatedAtUtc: new Date().toISOString(),
     mode: "forward_signal_evaluation",
     metricType: "signal_value_not_executable_trade_pnl",
+    engineVersion: E.version || "unknown",
+    engineCommitSha: process.env.GITHUB_SHA || null,
+    dataFreshness: {
+      status: errors.length === 0 && quoteAges.length === SYMBOLS.length && quoteAges.every(age => age <= 30000) ? "fresh" : "stale-or-partial",
+      lastRunStartedAtUtc: runStartedAt,
+      maxQuoteAgeMs: quoteAges.length ? Math.max(...quoteAges) : null,
+      freshQuoteLimitMs: 30000
+    },
+    hybridShadowModel: {
+      version: shadowModel.version,
+      ready: shadowModel.ready,
+      samples: shadowModel.samples,
+      positiveSamples: shadowModel.positiveSamples,
+      negativeSamples: shadowModel.negativeSamples,
+      trainingDataThroughUtc: shadowModel.trainingDataThroughUtc,
+      note: shadowModel.note
+    },
     symbols: SYMBOLS,
     horizonsHours: HORIZONS,
     feesPerSidePct: FEE_PER_SIDE_PCT,
