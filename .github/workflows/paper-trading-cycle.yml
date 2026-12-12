@@ -51,7 +51,8 @@ jobs:
           const report = JSON.parse(fs.readFileSync("../paper-data/data/latest-report.json", "utf8"));
           if (state.mode !== "paper" || report.mode !== "paper") throw new Error("Paper-only state/report required");
           if (report.engineVersion !== "rr-core-2026.12.12.1") throw new Error("Unexpected engine version");
-          if (!Array.isArray(report.symbols) || !report.dataFreshness) throw new Error("Missing market or freshness report");
+          if (!Array.isArray(report.symbols) || !report.dataFreshness || !Array.isArray(report.portfolio.equityCurve)) throw new Error("Missing market, freshness or equity-curve report");
+          if (!Number.isFinite(report.portfolio.maxDrawdownPct)) throw new Error("Invalid mark-to-market drawdown metric");
           if (report.symbols.some(row => !["BUY","SELL","WAIT"].includes(row.signal))) throw new Error("Invalid signal enum");
           console.log(JSON.stringify({engineVersion:report.engineVersion,freshness:report.dataFreshness.status,symbols:report.symbols.length,errors:report.errors.length,netLiquidationEquity:report.portfolio.netLiquidationEquity,maxDrawdownPct:report.portfolio.maxDrawdownPct},null,2));
           NODE
