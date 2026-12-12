@@ -299,6 +299,7 @@ async function run(dataDir) {
       positiveSamples: shadowModel.positiveSamples,
       negativeSamples: shadowModel.negativeSamples,
       trainingDataThroughUtc: shadowModel.trainingDataThroughUtc,
+      performance: HybridShadow.summarizeShadowPerformance(signals.concat(newSignals), allOutcomes),
       note: shadowModel.note
     },
     symbols: SYMBOLS,
