@@ -313,7 +313,12 @@ async function run(dataDir) {
   const dataFreshness = buildDataFreshness({
     errors, quoteAges, candleAges, symbolCount: SYMBOLS.length,
     startedAtUtc: runStartedAt, generatedAtUtc,
-    previousLastSuccessfulAtUtc: previousSummary && previousSummary.dataFreshness && previousSummary.dataFreshness.lastSuccessfulRunAtUtc
+    previousLastSuccessfulAtUtc: previousSummary && (
+      (previousSummary.dataFreshness && previousSummary.dataFreshness.lastSuccessfulRunAtUtc) ||
+      (previousSummary.mode === "forward_signal_evaluation" &&
+       Array.isArray(previousSummary.errors) && previousSummary.errors.length === 0
+        ? previousSummary.generatedAtUtc : null)
+    )
   });
   const summary = {
     schema: 1,
