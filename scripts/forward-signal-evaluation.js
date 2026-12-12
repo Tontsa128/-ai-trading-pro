@@ -194,6 +194,7 @@ async function run(dataDir) {
   // Train strictly on outcomes that existed before this run; current-run labels are never fed back.
   const shadowModel = HybridShadow.trainShadowModel(signals, outcomes);
   const quoteAges = [];
+  const candleAges = [];
   const runStartedAt = new Date().toISOString();
 
   for (const symbol of SYMBOLS) {
@@ -206,6 +207,11 @@ async function run(dataDir) {
       if (one.length < 220 || four.length < 220 || day.length < 220) throw new Error("At least 220 closed candles are required on all timeframes");
       const main = E.analyzeSeries(one);
       const signalCandle = main.bar;
+      const candleAgeMs = evaluationNowMs - signalCandle.closeTime;
+      if (!Number.isFinite(candleAgeMs) || candleAgeMs < -5000 || candleAgeMs > 2 * 60 * 60 * 1000) {
+        throw new Error("Latest closed 1h candle is stale or has a future timestamp.");
+      }
+      candleAges.push(Math.max(0, candleAgeMs));
       const alignedFour = four.filter(bar => bar.closeTime <= signalCandle.closeTime);
       const alignedDay = day.filter(bar => bar.closeTime <= signalCandle.closeTime);
       if (alignedFour.length < 220 || alignedDay.length < 220) throw new Error("Insufficient higher-timeframe candles aligned to the signal close");
@@ -250,7 +256,8 @@ async function run(dataDir) {
           metricType: "signal_value_not_executable_trade_pnl",
           engineVersion: E.version || "unknown",
           engineCommitSha: process.env.GITHUB_SHA || null,
-          quoteAgeMs: Math.max(0, evaluationNowMs - market.closeTime)
+          quoteAgeMs: Math.max(0, evaluationNowMs - market.closeTime),
+          candleAgeMs: Math.max(0, candleAgeMs)
         };
         record.hybridShadow = HybridShadow.predictShadow(shadowModel, record);
         newSignals.push(record);
@@ -287,10 +294,13 @@ async function run(dataDir) {
     engineVersion: E.version || "unknown",
     engineCommitSha: process.env.GITHUB_SHA || null,
     dataFreshness: {
-      status: errors.length === 0 && quoteAges.length === SYMBOLS.length && quoteAges.every(age => age <= 30000) ? "fresh" : "stale-or-partial",
+      status: errors.length === 0 && quoteAges.length === SYMBOLS.length && quoteAges.every(age => age <= 30000) &&
+        candleAges.length === SYMBOLS.length && candleAges.every(age => age <= 2 * 60 * 60 * 1000) ? "fresh" : "stale-or-partial",
       lastRunStartedAtUtc: runStartedAt,
       maxQuoteAgeMs: quoteAges.length ? Math.max(...quoteAges) : null,
-      freshQuoteLimitMs: 30000
+      maxCandleAgeMs: candleAges.length ? Math.max(...candleAges) : null,
+      freshQuoteLimitMs: 30000,
+      freshCandleLimitMs: 2 * 60 * 60 * 1000
     },
     hybridShadowModel: {
       version: shadowModel.version,
