@@ -209,7 +209,7 @@ assert.equal(alignedBt.equityCurve.length, full.length - alignedBt.startIndex + 
   "equity curve contains an opening mark and one mark for every candle close, including flat periods");
 assert.equal(alignedBt.equityCurve[1].time, full[alignedBt.startIndex].closeTime);
 assert.equal(alignedBt.equityCurve[alignedBt.equityCurve.length - 1].time, full[full.length - 1].closeTime);
-assert.equal(E.version, "rr-core-2026.12.12.3", "engine version is explicit and reportable");
+assert.equal(E.version, "rr-core-2026.12.12.4", "engine version is explicit and reportable");
 
 assert.deepEqual(E.resolveLongExit(
   {open: 95, high: 97, low: 94, close: 96}, 98, 103),
