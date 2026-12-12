@@ -12,6 +12,9 @@ assert.deepEqual(E.resolveLongExit({open:104,high:106,low:103,close:105},98,103)
   {price:103,cause:"Tavoite"}, "target limit is not given optimistic gap improvement");
 assert.deepEqual(E.resolveLongExit({open:100,high:104,low:97,close:101},98,103),
   {price:98,cause:"Stop-first ambiguous candle"}, "stop wins when both barriers hit in one candle");
+assert.deepEqual(E.resolveLongExit({open:104,high:106,low:97,close:101},98,103),
+  {price:98,cause:"Stop-first ambiguous candle"},
+  "a candle opening above target but later hitting the stop must still resolve stop-first");
 assert.equal(E.resolveLongExit({open:100,high:102,low:99,close:101},98,103),null,
   "no barrier hit means no exit");
 assert.equal(E.resolveLongExit({open:100,high:97,low:99,close:100},98,103),null,
