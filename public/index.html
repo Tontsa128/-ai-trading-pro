@@ -100,6 +100,7 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
   <div class="metric"><small>Voitto/tappio-suhde</small><strong id="btPf">—</strong></div>
  </div>
  <div id="btWarning" class="status">Historiatestiä ei ole vielä ajettu. Käynnistä testi; liian pieni kauppamäärä merkitään epäluotettavaksi.</div><div id="backtestNote" class="sub">Testi käyttää valittua aikaväliä ja samaa kaupankäyntilogiikkaa kuin live-analyysi. Historiallinen spread on arvio, ei toteutunut order book -data.</div>
+ <div id="btEquityCurve" class="sub" style="margin-top:12px">Aja historiatesti nähdäksesi kynttiläkohtaisen mark-to-market-salkkuarvon ja arvonlaskun.</div>
  <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Pari</th><th>Kynttilöitä</th><th>Kauppoja (koko historia)</th><th>OOS-kauppoja</th><th>OOS voitto-%</th><th>OOS nettotulos</th><th>OOS max. lasku</th><th>OOS voitto/tappiosuhde</th><th>OOS-arvio</th></tr></thead><tbody id="btCompareRows"><tr><td colspan="9">Historiatestiä ei ole vielä ajettu.</td></tr></tbody></table></div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Avattu (UTC)</th><th>Suljettu (UTC)</th><th>Sisääntulo</th><th>Ulosmeno</th><th>Tulos</th><th>Miksi suljettiin</th></tr></thead><tbody id="btRows"><tr><td colspan="6">Ei vielä tuloksia.</td></tr></tbody></table></div>
 </section>
 <div class="disclaimer"><strong>Tärkeä riskirajaus.</strong> Mikään tekninen analyysi ei pysty takaamaan turvallista osto- tai myyntikäskyä. Tämä työkalu ei käytä oikeaa tekoälyennustetta, ei lähetä toimeksiantoja eikä shorttaa. <strong>MYY</strong> tarkoittaa spot-käytössä hallussa olevan omaisuuden vähentämistä tai uusien ostojen välttämistä, ei lainalla myymistä. Live-signaali pidätetään, jos data on vanhaa, spread suuri, trendi epäselvä tai vahvistukset puuttuvat.</div>
@@ -217,7 +218,42 @@ function renderRisk(sig){
  '<div class="kv"><span>Arvioitu netto-tavoite kuluineen</span><strong>'+money(sig.estimatedGain)+'</strong></div>'+
  '<p class="sub">'+esc(sig.reason)+'</p>';
 }
+function renderEquityCurve(points){
+ var target=$("btEquityCurve");
+ if(!target)return;
+ var rows=(Array.isArray(points)?points:[]).filter(function(p){return Number.isFinite(Number(p.equity))&&Number.isFinite(Number(p.drawdownPct));});
+ if(rows.length<2){
+  target.textContent="Kynttiläkohtainen arvokäyrä vaatii vähintään kaksi mark-to-market-havaintoa. Kauppojen puuttuminen ei ole näyttö kannattavuudesta.";
+  return;
+ }
+ var count=Math.min(240,rows.length),sampled=[];
+ for(var i=0;i<count;i++)sampled.push(rows[Math.round(i*(rows.length-1)/Math.max(1,count-1))]);
+ var values=sampled.map(function(p){return Number(p.equity);});
+ var min=Math.min.apply(null,values),max=Math.max.apply(null,values),range=Math.max(max-min,Math.abs(max)*0.001,0.01);
+ var maxDd=Math.max.apply(null,sampled.map(function(p){return Number(p.drawdownPct);}));
+ var ddScale=Math.max(maxDd,0.01);
+ var equityPoints=sampled.map(function(p,i){
+  var x=24+i*592/Math.max(1,sampled.length-1),y=14+(max-Number(p.equity))/range*82;
+  return x.toFixed(1)+","+y.toFixed(1);
+ }).join(" ");
+ var drawdownPoints=sampled.map(function(p,i){
+  var x=24+i*592/Math.max(1,sampled.length-1),y=122+Number(p.drawdownPct)/ddScale*34;
+  return x.toFixed(1)+","+y.toFixed(1);
+ }).join(" ");
+ var first=rows[0],last=rows[rows.length-1],peakPoint=rows.reduce(function(best,p){return Number(p.equity)>Number(best.equity)?p:best;},rows[0]);
+ var worst=rows.reduce(function(best,p){return Number(p.drawdownPct)>Number(best.drawdownPct)?p:best;},rows[0]);
+ target.innerHTML='<div class="sub" style="margin-bottom:6px"><strong>Mark-to-market-salkkuarvo</strong> · '+rows.length.toLocaleString("fi-FI")+' kynttilähavaintoa · sininen = nettoarvo, punainen = lasku huipusta</div>'+
+ '<svg viewBox="0 0 640 178" role="img" aria-label="Salkun mark-to-market-arvo ja kynttiläkohtainen arvonlasku" style="width:100%;height:auto;max-height:230px;background:rgba(5,12,24,.35);border:1px solid #26364d;border-radius:10px">'+
+ '<line x1="24" y1="14" x2="616" y2="14" stroke="#334155" stroke-width="1"/><line x1="24" y1="96" x2="616" y2="96" stroke="#334155" stroke-width="1"/><line x1="24" y1="122" x2="616" y2="122" stroke="#334155" stroke-width="1"/><line x1="24" y1="156" x2="616" y2="156" stroke="#334155" stroke-width="1"/>'+
+ '<polyline points="'+equityPoints+'" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+
+ '<polyline points="'+drawdownPoints+'" fill="none" stroke="#fb7185" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+ '<text x="24" y="11" fill="#94a3b8" font-size="9">USDT</text><text x="24" y="119" fill="#94a3b8" font-size="9">Drawdown %</text>'+
+ '<text x="24" y="171" fill="#94a3b8" font-size="9">'+esc(new Date(first.time).toISOString().slice(0,10))+'</text>'+
+ '<text x="616" y="171" fill="#94a3b8" font-size="9" text-anchor="end">'+esc(new Date(last.time).toISOString().slice(0,10))+'</text></svg>'+
+ '<div class="sub" style="margin-top:6px">Alku: '+money(first.equity)+' · loppu: '+money(last.equity)+' · korkein arvopiste: '+money(peakPoint.equity)+' · suurin lasku: '+fmt(maxDd,2)+'%'+(worst.time?' ('+esc(new Date(worst.time).toISOString().slice(0,16).replace("T"," "))+ ' UTC)':'')+'</div>';
+}
 function renderBacktest(result){
+ renderEquityCurve(result.equityCurve);
  var enough=result.count>=100;
  $("btTrades").textContent=String(result.count);
  $("btWin").textContent=enough?fmt(result.winRate,1)+"%":"Tuloksia ei näytetä, koska otos on liian pieni.";
