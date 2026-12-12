@@ -96,3 +96,13 @@ Run adapter regression tests with `npm test`. Tests use injected responses and d
 ### Managed eToro WebSocket stream
 
 `scripts/etoro-websocket-stream.js` provides an injectable WebSocket transport for public instrument topics. It parses the documented batched `messages` envelope and nested JSON-string rate content, normalizes bid/ask/last execution timestamps, rejects stale/future/invalid or unsubscribed-instrument messages, blocks duplicate/older updates, and reconnects with bounded exponential backoff. It never subscribes to the private topic and has no order methods. A live eToro read-only session is still required to verify account permissions and actual provider delivery. The dashboard's separate eToro panel uses the same-origin `/api/etoro` GET proxy. Before using it, add `ETORO_API_KEY` and `ETORO_USER_KEY` as encrypted server-side environment variables in the Vercel project that serves `ai-trading-pro-azure.vercel.app`; never place either value in browser code, a committed file, or chat.
+
+
+## Canonical engine and hybrid shadow evaluation
+
+- Versioned decision core: `public/trading-engine.js` (`rr-core-2026.12.12.1`). Browser, scheduled paper collector and historical diagnostics use the same file. Reports include engine version and Git commit SHA.
+- The two-hour paper workflow checks out application code from `main` and mounts `paper-data` only as a persistent data worktree.
+- Historical backtests record mark-to-market equity at every closed candle while a position is open. Maximum drawdown includes interim losses and estimated round-trip friction.
+- Paper reports include gross equity, net liquidation equity, estimated exit costs, mark-to-market drawdown, quote/candle age and last successful collection time. Stale or partial data is explicitly reported; stale quotes cannot create a new paper entry.
+- `scripts/hybrid-shadow-model.js` is an isolated walk-forward research layer. It trains only on matured 4-hour outcomes persisted before the current run, requires at least 80 matched samples and 20 examples in each class, and records an uncalibrated shadow score. It does not change BUY/WAIT/SELL, position sizing, thresholds or risk gates. The score is not a probability of profit.
+- The canonical strategy remains deterministic and rule-based. The shadow model must demonstrate stable out-of-sample improvement before any proposal to influence decisions.
