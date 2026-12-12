@@ -104,6 +104,25 @@ function buildOutcome(signal, horizonHours, futureClose, futureCloseTime) {
     metricType: "signal_value_not_executable_trade_pnl",
   };
 }
+function buildDataFreshness(options = {}) {
+  const errors = Array.isArray(options.errors) ? options.errors : [];
+  const quoteAges = Array.isArray(options.quoteAges) ? options.quoteAges : [];
+  const candleAges = Array.isArray(options.candleAges) ? options.candleAges : [];
+  const symbolCount = Math.max(1, Number(options.symbolCount) || SYMBOLS.length);
+  const fresh = errors.length === 0 &&
+    quoteAges.length === symbolCount && quoteAges.every(age => Number.isFinite(age) && age >= 0 && age <= 30000) &&
+    candleAges.length === symbolCount && candleAges.every(age => Number.isFinite(age) && age >= 0 && age <= 2 * 60 * 60 * 1000);
+  return {
+    status: fresh ? "fresh" : "stale-or-partial",
+    lastRunStartedAtUtc: options.startedAtUtc || null,
+    lastSuccessfulRunAtUtc: fresh ? (options.generatedAtUtc || null) : (options.previousLastSuccessfulAtUtc || null),
+    maxQuoteAgeMs: quoteAges.length ? Math.max(...quoteAges) : null,
+    maxCandleAgeMs: candleAges.length ? Math.max(...candleAges) : null,
+    freshQuoteLimitMs: 30000,
+    freshCandleLimitMs: 2 * 60 * 60 * 1000
+  };
+}
+
 function summarize(outcomes) {
   const result = {};
   for (const horizon of HORIZONS) {
@@ -189,6 +208,8 @@ async function run(dataDir) {
   const errors = [];
   const signals = readJsonl(signalsFile);
   const outcomes = readJsonl(outcomesFile);
+  const previousSummary = fs.existsSync(path.join(dataDir, "summary.json"))
+    ? JSON.parse(fs.readFileSync(path.join(dataDir, "summary.json"), "utf8")) : null;
   const knownSignals = new Set(signals.map(x => x.signalId));
   const knownOutcomes = new Set(outcomes.map(x => x.signalId + "|" + x.horizonHours));
   const newSignals = [];
@@ -288,22 +309,20 @@ async function run(dataDir) {
   appendJsonl(signalsFile, newSignals);
   appendJsonl(outcomesFile, newOutcomes);
   const allOutcomes = outcomes.concat(newOutcomes);
+  const generatedAtUtc = new Date().toISOString();
+  const dataFreshness = buildDataFreshness({
+    errors, quoteAges, candleAges, symbolCount: SYMBOLS.length,
+    startedAtUtc: runStartedAt, generatedAtUtc,
+    previousLastSuccessfulAtUtc: previousSummary && previousSummary.dataFreshness && previousSummary.dataFreshness.lastSuccessfulRunAtUtc
+  });
   const summary = {
     schema: 1,
-    generatedAtUtc: new Date().toISOString(),
+    generatedAtUtc,
     mode: "forward_signal_evaluation",
     metricType: "signal_value_not_executable_trade_pnl",
     engineVersion: E.version || "unknown",
     engineCommitSha: process.env.GITHUB_SHA || null,
-    dataFreshness: {
-      status: errors.length === 0 && quoteAges.length === SYMBOLS.length && quoteAges.every(age => age <= 30000) &&
-        candleAges.length === SYMBOLS.length && candleAges.every(age => age <= 2 * 60 * 60 * 1000) ? "fresh" : "stale-or-partial",
-      lastRunStartedAtUtc: runStartedAt,
-      maxQuoteAgeMs: quoteAges.length ? Math.max(...quoteAges) : null,
-      maxCandleAgeMs: candleAges.length ? Math.max(...candleAges) : null,
-      freshQuoteLimitMs: 30000,
-      freshCandleLimitMs: 2 * 60 * 60 * 1000
-    },
+    dataFreshness,
     hybridShadowModel: {
       version: shadowModel.version,
       ready: shadowModel.ready,
@@ -345,4 +364,4 @@ if (require.main === module) {
   run(dataDir).catch(error => { console.error(error); process.exitCode = 1; });
 }
 
-module.exports = { netReturnPct, directionalGrossPct, randomBaselineMean, deriveWatchDirection, isNearMiss, buildOutcome, summarize, findFutureClose };
+module.exports = { netReturnPct, directionalGrossPct, randomBaselineMean, deriveWatchDirection, isNearMiss, buildOutcome, summarize, findFutureClose, buildDataFreshness };
