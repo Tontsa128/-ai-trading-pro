@@ -27,6 +27,16 @@ assert.equal(normalized.bottomHitRatePct,40);
 assert.equal(normalized.topMinusBottomHitRatePct,20);
 assert.equal(normalized.lastSuccessfulRunAtUtc,"2026-12-12T12:00:00.000Z");
 
+const legacy = AI.normalizeSummary({
+  mode:"forward_signal_evaluation",
+  generatedAtUtc:"2026-12-06T19:23:55.885Z",
+  errors:[]
+}, Date.parse("2026-12-12T12:00:00.000Z"));
+assert.equal(legacy.available,true,"legacy forward report still supplies a real last-run timestamp");
+assert.equal(legacy.dataStatus,"stale-or-partial");
+assert.equal(legacy.lastSuccessfulRunAtUtc,"2026-12-06T19:23:55.885Z");
+assert.equal(legacy.trainingSamples,null,"legacy report must not invent hybrid training samples");
+
 const noPerformance = AI.normalizeSummary({
   engineVersion:"rr-core-2026.12.12.2",
   dataFreshness:{status:"stale-or-partial",lastSuccessfulRunAtUtc:"2026-12-12T12:00:00.000Z"},
