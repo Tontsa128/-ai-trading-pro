@@ -90,6 +90,21 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
  </section>
 </div>
 <section class="panel" style="margin-top:12px">
+ <div class="section-title"><div><h3 style="margin:0">Hybrid shadow engine — oppimisen tutkimusnäkymä</h3><div class="sub">Varjomalli arvioi myöhempien havaintojen perusteella signaalien laatua. Se ei ohjaa ostoja, myyntejä eikä riskirajoja.</div></div></div>
+ <div id="hybridStatus" class="status">Haetaan viimeisintä todellista tutkimusraporttia…</div>
+ <div class="metrics">
+  <div class="metric"><small>Opetushavainnot (kypsyneet 4 h)</small><strong id="hybridSamples">—</strong></div>
+  <div class="metric"><small>Luokkajakauma</small><strong id="hybridTrainingBalance">—</strong></div>
+  <div class="metric"><small>Arvioidut varjosignaalit</small><strong id="hybridPerformanceSamples">—</strong></div>
+  <div class="metric"><small>Korkean pisteen onnistumis-%</small><strong id="hybridTopHitRate">—</strong></div>
+  <div class="metric"><small>Matalan pisteen onnistumis-%</small><strong id="hybridBottomHitRate">—</strong></div>
+  <div class="metric"><small>Korkean ja matalan pisteen ero</small><strong id="hybridLift">—</strong></div>
+ </div>
+ <div class="sub" style="margin-top:10px">Päätösmoottori: <strong id="hybridEngineVersion">—</strong> · Varjomalli: <strong id="hybridModelVersion">—</strong></div>
+ <div class="sub">Viimeisin onnistunut seuranta-ajo: <strong id="hybridLastSuccess">—</strong></div>
+ <div id="hybridNote" class="sub" style="margin-top:8px">Tutkimusraportin luvut haetaan paper-data-haarasta. Puuttuvia arvoja ei korvata oletuksilla.</div>
+</section>
+<section class="panel" style="margin-top:12px">
  <div class="section-title"><div><h3 style="margin:0">Historiallinen strategiakoe (ei todiste kannattavuudesta)</h3><div class="sub" id="backtestScope">Valittu aikaväli · historiallinen aineisto sivutetaan Binance API:sta · kulut, lipsuma ja spread huomioidaan</div></div><button id="backtestRun" style="width:auto">Aja historiatesti</button></div>
  <div class="metrics">
   <div class="metric"><small>Kauppoja kokeessa</small><strong id="btTrades">—</strong></div>
@@ -107,6 +122,7 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
 <div class="foot">Markkinadata: Binance Spot API (julkinen). Hinnat USDT:nä. Kulut, verot, täyttöhinnat ja pörssin saatavuus vaikuttavat tulokseen. Historiallinen tulos ei ennusta tulevaa. Tämä ei ole sijoitusneuvo.</div>
 </main>
 <script src="./number-format.js"></script>
+<script src="./ai-learning.js"></script>
 <script src="./trading-engine.js"></script>
 <script>
 (function(){
