@@ -205,6 +205,10 @@ const alignedBt = E.backtest(full, {...opts, higherSeries: [full, full]});
 assert.ok(Number.isFinite(alignedBt.netPnl) && Number.isFinite(alignedBt.maxDrawdownPct), "aligned backtest metrics are finite");
 assert.ok(Array.isArray(alignedBt.equityCurve), "backtest exposes a candle-by-candle mark-to-market equity curve");
 assert.ok(alignedBt.equityCurve.every(point => Number.isFinite(point.drawdownPct)), "every mark-to-market point includes its drawdown percentage");
+assert.equal(alignedBt.equityCurve.length, full.length - alignedBt.startIndex + 1,
+  "equity curve contains an opening mark and one mark for every candle close, including flat periods");
+assert.equal(alignedBt.equityCurve[1].time, full[alignedBt.startIndex].closeTime);
+assert.equal(alignedBt.equityCurve[alignedBt.equityCurve.length - 1].time, full[full.length - 1].closeTime);
 assert.equal(E.version, "rr-core-2026.12.12.2", "engine version is explicit and reportable");
 
 assert.deepEqual(E.resolveLongExit(
