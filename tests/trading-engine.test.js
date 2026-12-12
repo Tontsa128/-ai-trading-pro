@@ -237,6 +237,7 @@ assert.equal(alignedBt.startIndex, 220, "full-history backtest preserves the def
 const holdoutStart = 400;
 const holdoutBt = E.backtest(full, {...opts, higherSeries: [full, full], startIndex: holdoutStart});
 assert.equal(holdoutBt.startIndex, holdoutStart, "backtest supports an explicit holdout start index");
+assert.equal(holdoutBt.equityCurve[0].time, full[holdoutStart].time, "equity curve starts at the selected holdout window, not the warm-up period");
 assert.ok(holdoutBt.trades.every(t => t.entryTime >= full[holdoutStart + 1].time),
   "holdout trades cannot be opened before the holdout window");
 assert.ok(holdoutBt.trades.every(t => t.exitTime > t.entryTime), "holdout trades still exit after entry");
