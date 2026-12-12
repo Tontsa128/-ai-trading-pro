@@ -221,7 +221,7 @@ function renderRisk(sig){
 function renderEquityCurve(points){
  var target=$("btEquityCurve");
  if(!target)return;
- var rows=(Array.isArray(points)?points:[]).filter(function(p){return Number.isFinite(Number(p.equity))&&Number.isFinite(Number(p.drawdownPct));});
+ var rows=(Array.isArray(points)?points:[]).filter(function(p){return p.time!==null&&p.time!==undefined&&Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.equity))&&Number.isFinite(Number(p.drawdownPct));});
  if(rows.length<2){
   target.textContent="Kynttiläkohtainen arvokäyrä vaatii vähintään kaksi mark-to-market-havaintoa. Kauppojen puuttuminen ei ole näyttö kannattavuudesta.";
   return;
