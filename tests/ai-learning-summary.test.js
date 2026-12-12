@@ -1,0 +1,40 @@
+"use strict";
+const assert = require("node:assert/strict");
+const AI = require("../public/ai-learning.js");
+
+const empty = AI.normalizeSummary(null);
+assert.equal(empty.available, false);
+assert.equal(empty.trainingSamples, null);
+assert.equal(empty.topHitRatePct, null);
+
+const normalized = AI.normalizeSummary({
+  engineVersion:"rr-core-2026.12.12.2",
+  dataFreshness:{status:"fresh",lastSuccessfulRunAtUtc:"2026-12-12T12:00:00.000Z"},
+  hybridShadowModel:{
+    version:"hybrid-shadow-logistic-v1",ready:true,samples:120,positiveSamples:80,negativeSamples:40,
+    performance:{
+      status:"shadow-evaluation",samples:45,
+      topScoreQuartile:{hitRatePct:60},bottomScoreQuartile:{hitRatePct:40},
+      topMinusBottomHitRatePct:20
+    }
+  }
+});
+assert.equal(normalized.available,true);
+assert.equal(normalized.modelReady,true);
+assert.equal(normalized.trainingSamples,120);
+assert.equal(normalized.topHitRatePct,60);
+assert.equal(normalized.bottomHitRatePct,40);
+assert.equal(normalized.topMinusBottomHitRatePct,20);
+assert.equal(normalized.lastSuccessfulRunAtUtc,"2026-12-12T12:00:00.000Z");
+
+const noPerformance = AI.normalizeSummary({
+  engineVersion:"rr-core-2026.12.12.2",
+  dataFreshness:{status:"stale-or-partial",lastSuccessfulRunAtUtc:"2026-12-12T12:00:00.000Z"},
+  hybridShadowModel:{version:"hybrid-shadow-logistic-v1",ready:false,samples:0,
+    performance:{status:"insufficient-evaluation-samples",samples:0,
+      topScoreQuartile:{hitRatePct:null},bottomScoreQuartile:{hitRatePct:null},topMinusBottomHitRatePct:null}}
+});
+assert.equal(noPerformance.topHitRatePct,null,"missing metrics must not be presented as zero");
+assert.equal(noPerformance.dataStatus,"stale-or-partial");
+assert.equal(noPerformance.modelReady,false);
+console.log("AI learning dashboard tests passed: real report mapping and no invented zero metrics.");
