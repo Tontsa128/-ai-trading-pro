@@ -51,7 +51,7 @@ jobs:
           if (new Set(outcomeIds).size !== outcomeIds.length) throw new Error("Duplicate outcomes");
           if (signals.some(x => !["BUY","SELL","WAIT"].includes(x.signalDirection))) throw new Error("Invalid signal direction");
           if (summary.metricType !== "signal_value_not_executable_trade_pnl") throw new Error("Incorrect metric type");
-          if (summary.engineVersion !== "rr-core-2026.12.12.1") throw new Error("Unexpected engine version");
+          if (summary.engineVersion !== "rr-core-2026.12.12.2") throw new Error("Unexpected engine version");
           if (!summary.dataFreshness || !summary.hybridShadowModel || !summary.hybridShadowModel.performance) throw new Error("Missing freshness or shadow-model metadata");
           if (summary.dataFreshness.status === "fresh" && !summary.dataFreshness.lastSuccessfulRunAtUtc) throw new Error("Fresh forward run is missing its successful timestamp");
           const newlyWritten = summary.newSignals ? signals.slice(-summary.newSignals) : [];
