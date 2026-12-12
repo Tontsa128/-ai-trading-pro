@@ -156,6 +156,7 @@ function evaluateArchive(symbol, dataDir) {
       maxDrawdownPeakAt: backtest.maxDrawdownPeakAt,
       maxDrawdownTroughAt: backtest.maxDrawdownTroughAt,
       equityCurvePoints: Array.isArray(backtest.equityCurve) ? backtest.equityCurve.length : 0,
+      equityCurve: Array.isArray(backtest.equityCurve) ? backtest.equityCurve : [],
       profitFactor: Number.isFinite(backtest.profitFactor) ? backtest.profitFactor : null,
       startCapitalUsdt: backtest.startCapital, endEquityUsdt: backtest.endEquity
     },
