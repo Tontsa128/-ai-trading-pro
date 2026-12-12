@@ -1,0 +1,44 @@
+"use strict";
+const assert = require("node:assert/strict");
+const H = require("../scripts/hybrid-shadow-model.js");
+
+function signal(id, direction, n) {
+  return {
+    signalId: id, signalDirection: direction, price: 100 + n,
+    spreadPct: 0.05 + (n % 3) * 0.01, checklistPassPct: 70 + (n % 20),
+    indicators: {
+      rsi: 40 + (n % 30), adx: 18 + (n % 25), atr: 1 + (n % 5) * 0.1,
+      ema9: 100 + n * 0.01, ema21: 99 + n * 0.01,
+      ema50: 98 + n * 0.01, ema200: 97 + n * 0.01,
+      macdHist: (n % 7 - 3) * 0.02, volumeRatio: 0.6 + (n % 5) * 0.2
+    }
+  };
+}
+const signals = [], outcomes = [];
+for (let n = 0; n < 120; n++) {
+  const direction = n % 2 ? "BUY" : "SELL";
+  const s = signal("s" + n, direction, n);
+  signals.push(s);
+  outcomes.push({
+    signalId: s.signalId, horizonHours: 4,
+    netDirectionalReturnPct: n % 3 === 0 ? -0.4 : 0.25,
+    futureCloseTimeUtc: new Date(Date.UTC(2026, 0, 1, n)).toISOString(),
+    metricType: "signal_value_not_executable_trade_pnl"
+  });
+}
+outcomes.push({signalId:"s0",horizonHours:1,netDirectionalReturnPct:2,metricType:"signal_value_not_executable_trade_pnl"});
+outcomes.push({signalId:"missing",horizonHours:4,netDirectionalReturnPct:2,metricType:"signal_value_not_executable_trade_pnl"});
+const model = H.trainShadowModel(signals, outcomes);
+assert.equal(model.ready, true);
+assert.equal(model.samples, 120, "only matched matured 4h outcomes are trained once per signal");
+assert.equal(model.positiveSamples + model.negativeSamples, 120);
+const score = H.predictShadow(model, signal("new", "BUY", 121));
+assert.equal(score.status, "shadow-only");
+assert.ok(score.scorePct >= 0 && score.scorePct <= 100);
+assert.ok(score.label.includes("not a probability"));
+const insufficient = H.trainShadowModel(signals.slice(0, 30), outcomes.slice(0, 30));
+assert.equal(insufficient.ready, false);
+assert.equal(H.predictShadow(insufficient, signal("new2", "SELL", 1)).scorePct, null);
+assert.equal(H.featureVector({...signal("bad", "BUY", 1), spreadPct:NaN}), null);
+assert.equal(H.featureVector({...signal("wait", "WAIT", 1)}), null);
+console.log("Hybrid shadow model tests passed: mature-only training, no-leakage eligibility, minimum samples and advisory-only scoring.");
