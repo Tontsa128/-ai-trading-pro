@@ -257,7 +257,7 @@ async function run() {
 
       if (isNewDecision) state.stats.signals[signal.direction] = (state.stats.signals[signal.direction] || 0) + 1;
       state.lastCandleTimeBySymbol[symbol] = Math.max(lastSeen, ...one.map(bar => bar.closeTime));
-      const candleAgeMs = Math.max(0, cycleAt - candle.closeTime);
+      const candleAgeMs = Math.max(0, Date.now() - candle.closeTime);
       quoteAges.push(market.quoteAgeMs);
       candleAges.push(candleAgeMs);
       rows.push({
@@ -321,7 +321,7 @@ async function run() {
 
   const report = {
     schema: 2, mode: "paper", source: "Binance public Spot REST API",
-    generatedAtUtc: markAt, cycleStartedAt: markAt, cycleHours: 2,
+    generatedAtUtc: new Date().toISOString(), cycleStartedAt: markAt, cycleHours: 2,
     engineVersion: E.version || "unknown", engineCommitSha: process.env.GITHUB_SHA || null,
     dataFreshness: freshness, symbols: rows, errors, newTrades: closedTrades,
     portfolio: {
