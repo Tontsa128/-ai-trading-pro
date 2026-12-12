@@ -41,4 +41,24 @@ assert.equal(insufficient.ready, false);
 assert.equal(H.predictShadow(insufficient, signal("new2", "SELL", 1)).scorePct, null);
 assert.equal(H.featureVector({...signal("bad", "BUY", 1), spreadPct:NaN}), null);
 assert.equal(H.featureVector({...signal("wait", "WAIT", 1)}), null);
+
+const evalSignals = [], evalOutcomes = [];
+for (let n = 0; n < 80; n++) {
+  const s = signal("eval" + n, n % 2 ? "BUY" : "SELL", n);
+  s.hybridShadow = {status:"shadow-only",scorePct:n * 100 / 79};
+  evalSignals.push(s);
+  evalOutcomes.push({
+    signalId:s.signalId,horizonHours:4,
+    netDirectionalReturnPct:n >= 40 ? 0.3 : -0.2,
+    metricType:"signal_value_not_executable_trade_pnl"
+  });
+}
+const shadowPerformance = H.summarizeShadowPerformance(evalSignals, evalOutcomes);
+assert.equal(shadowPerformance.status, "shadow-evaluation");
+assert.equal(shadowPerformance.samples, 80);
+assert.ok(shadowPerformance.topMinusBottomHitRatePct > 0,
+  "walk-forward diagnostic must reveal whether higher shadow ranks correlate with better matured outcomes");
+assert.equal(H.summarizeShadowPerformance(evalSignals.slice(0,20), evalOutcomes.slice(0,20)).status,
+  "insufficient-evaluation-samples");
+
 console.log("Hybrid shadow model tests passed: mature-only training, no-leakage eligibility, minimum samples and advisory-only scoring.");
