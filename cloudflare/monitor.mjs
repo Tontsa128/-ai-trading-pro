@@ -67,28 +67,35 @@ function parseClosedCandle(rows, nowMs) {
 
 async function checkSymbol(symbol, nowMs, fetchImpl) {
   try {
-    const [tickerResult, bookResult, candlesResult] = await Promise.all([
+    const [tickerResult, bookResult, candlesResult, tradesResult] = await Promise.all([
       fetchBinanceJson("/api/v3/ticker/24hr?symbol=" + symbol, fetchImpl),
       fetchBinanceJson("/api/v3/ticker/bookTicker?symbol=" + symbol, fetchImpl),
-      fetchBinanceJson("/api/v3/klines?symbol=" + symbol + "&interval=1h&limit=2", fetchImpl)
+      fetchBinanceJson("/api/v3/klines?symbol=" + symbol + "&interval=1h&limit=2", fetchImpl),
+      fetchBinanceJson("/api/v3/trades?symbol=" + symbol + "&limit=1", fetchImpl)
     ]);
     const ticker = tickerResult.data;
     const book = bookResult.data;
+    const trades = tradesResult.data;
+    const latestTrade = Array.isArray(trades) ? trades[0] : null;
     const price = Number(ticker && ticker.lastPrice);
-    const lastTradeTime = Number(ticker && ticker.closeTime);
+    // 24h ticker closeTime is the rolling-window end, not the last trade time.
+    // Read the latest public trade explicitly instead of misusing that field.
+    const lastTradeTime = Number(latestTrade && latestTrade.time);
     const bid = Number(book && book.bidPrice);
     const ask = Number(book && book.askPrice);
+    // Timestamp the completed snapshot after all responses have arrived.
+    const checkedAtMs = Math.max(nowMs, Date.now());
     const observedAtMs = Math.max(tickerResult.receivedAtMs, bookResult.receivedAtMs);
-    const quoteAgeMs = nowMs - observedAtMs;
-    const lastTradeAgeMs = nowMs - lastTradeTime;
+    const quoteAgeMs = checkedAtMs - observedAtMs;
+    const lastTradeAgeMs = checkedAtMs - lastTradeTime;
     if (![price,lastTradeTime,bid,ask,quoteAgeMs,lastTradeAgeMs].every(Number.isFinite) ||
         ticker.symbol !== symbol || book.symbol !== symbol ||
         price <= 0 || lastTradeTime <= 0 || lastTradeAgeMs < 0 || lastTradeAgeMs > LAST_TRADE_MAX_AGE_MS ||
         bid <= 0 || ask < bid || quoteAgeMs < 0 || quoteAgeMs > QUOTE_MAX_AGE_MS) {
       throw new Error("Invalid or stale Binance quote snapshot");
     }
-    const candle = parseClosedCandle(candlesResult.data, nowMs);
-    const candleAgeMs = nowMs - candle.closeTime;
+    const candle = parseClosedCandle(candlesResult.data, checkedAtMs);
+    const candleAgeMs = checkedAtMs - candle.closeTime;
     if (candleAgeMs < 0 || candleAgeMs > CANDLE_MAX_AGE_MS) {
       throw new Error("Latest closed 1h candle is stale or future-dated");
     }
