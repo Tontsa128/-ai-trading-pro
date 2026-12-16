@@ -33,13 +33,16 @@ async function run() {
       const url = new URL(typeof input === "string" ? input : input.url);
       if (url.hostname.endsWith("binance.vision") || url.hostname.endsWith("binance.com")) {
         if (url.pathname.endsWith("/ticker/24hr")) {
-          return Response.json({ symbol: url.searchParams.get("symbol"), lastPrice: "101", closeTime: now - 1000, priceChangePercent: "1" });
+          return Response.json({ symbol: url.searchParams.get("symbol"), lastPrice: "101", closeTime: now - 24 * 60 * 60_000, priceChangePercent: "1" });
         }
         if (url.pathname.endsWith("/ticker/bookTicker")) {
           return Response.json({ symbol: url.searchParams.get("symbol"), bidPrice: "100.95", askPrice: "101.05" });
         }
         if (url.pathname.endsWith("/klines")) {
           return Response.json([[now - 3_600_000, "100", "102", "99", "101", "12", now - 1]]);
+        }
+        if (url.pathname.endsWith("/trades")) {
+          return Response.json([{ id: 1, price: "101", qty: "0.1", time: now - 1000, isBuyerMaker: false, isBestMatch: true }]);
         }
       }
       if (url.hostname === "ai-trading-pro-azure.vercel.app") return Response.json({ ok: true });
@@ -68,6 +71,8 @@ async function run() {
     assert.equal(report.overallStatus, "healthy");
     assert.equal(report.markets.length, 6);
     assert.ok(report.markets.every(item => item.status === "ok"));
+    assert.ok(report.markets.every(item => item.lastTradeAgeMs >= 0 && item.lastTradeAgeMs <= 60_000));
+    assert.ok(report.markets.every(item => item.lastTradeTimeUtc));
     assert.equal(report.githubActions.status, "ok");
     assert.equal(report.paperData.status, "ok");
     assert.equal(written.filter(item => item.sql.startsWith("INSERT")).length, 1);
