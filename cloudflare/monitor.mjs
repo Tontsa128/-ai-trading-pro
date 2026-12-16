@@ -140,7 +140,7 @@ async function checkGithubActions(fetchImpl) {
         url: latest.html_url
       } : { status: "missing", conclusion: null };
     }
-    const failed = Object.values(workflows).some(item => item.status === "missing" || item.conclusion === "failure");
+    const failed = Object.values(workflows).some(item => item.status !== "completed" || item.conclusion !== "success");
     return { status: failed ? "degraded" : "ok", workflows };
   } catch (error) {
     return { status: "unknown", error: String(error.message || error) };
