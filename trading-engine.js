@@ -9,7 +9,7 @@
   var MIN_LEVEL_CLEARANCE_ATR = 0.5;
   var COST_DEFAULTS = { feePct: 0.10, slippagePct: 0.05, riskPct: 0.50, maxExposurePct: 25, minRewardCostMultiple: 1.5 };
 
-  function number(v) { return Number.isFinite(Number(v)) ? Number(v) : NaN; }
+  function number(v) { if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return NaN; var n = Number(v); return Number.isFinite(n) ? n : NaN; }
   function average(values) {
     var ok = values.filter(Number.isFinite);
     return ok.length ? ok.reduce(function (a, b) { return a + b; }, 0) / ok.length : NaN;
@@ -116,10 +116,13 @@
   function signedFixedFi(value, digits) { return Number.isFinite(value) ? (value > 0 ? "+" : "") + fixedFi(value, digits) : "ei saatavilla"; }
   // Percent inputs are expressed in percentage points; half the spread is charged per side.
   function estimatePerSideFriction(feePct, slippagePct, spreadPct) {
-    var feeRate = Math.max(0, number(feePct) || 0) / 100;
-    var slipRate = Math.max(0, number(slippagePct) || 0) / 100;
+    var feeValue = number(feePct), slippageValue = number(slippagePct);
+    var feeRate = Math.max(0, Number.isFinite(feeValue) ? feeValue : COST_DEFAULTS.feePct) / 100;
+    var slipRate = Math.max(0, Number.isFinite(slippageValue) ? slippageValue : COST_DEFAULTS.slippagePct) / 100;
     var spreadValue = number(spreadPct);
-    var spreadRate = Number.isFinite(spreadValue) ? Math.max(0, spreadValue) / 200 : 0;
+    // Missing/invalid spread is not a free trade: block cost estimates until a quote exists.
+    if (!Number.isFinite(spreadValue) || spreadValue < 0) return Infinity;
+    var spreadRate = Math.max(0, spreadValue) / 200;
     return feeRate + slipRate + spreadRate;
   }
   function estimateRoundTripFriction(feePct, slippagePct, spreadPct) {
