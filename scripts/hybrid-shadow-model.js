@@ -128,10 +128,11 @@ function summarizeShadowPerformance(signals, outcomes) {
         netReturn === null || typeof outcome.signalId !== "string" ||
         !outcome.signalId.trim()) continue;
     const signal = byId.get(outcome.signalId);
-    const score = Number(signal && signal.hybridShadow && signal.hybridShadow.scorePct);
+    const score = signal && signal.hybridShadow
+      ? finite(signal.hybridShadow.scorePct) : null;
     if (!signal || !["BUY", "SELL"].includes(signal.signalDirection) ||
         !signal.hybridShadow || signal.hybridShadow.status !== "shadow-only" ||
-        !Number.isFinite(score)) continue;
+        score === null) continue;
     rows.push({ score, positive: netReturn > 0, netReturnPct: netReturn });
   }
   rows.sort((a, b) => a.score - b.score);
