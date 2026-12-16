@@ -118,3 +118,9 @@ The dashboard now shows a separate research-only panel alongside the canonical S
 - `public/hybrid-decision-engine.js`: weighted evidence summary for research only. Missing freshness, risk permission, spread or higher-timeframe alignment blocks its output.
 
 These modules are displayed as supporting evidence only. They never alter the canonical `TradingEngine.evaluateSignal()` result, thresholds, sizing or paper ledger. The hybrid score is not a calibrated probability or win rate. OHLC-derived Order Blocks are candidate price zones, not proof of institutional order flow. The full Vercel build runs their regression tests together with the existing JavaScript and Python suites.
+
+## Automated read-only monitor (PR #58)
+
+A Cloudflare Cron Trigger and EU D1 history store are being added to monitor Binance Spot data freshness, Vercel API availability, GitHub Actions status and paper/forward report freshness. The monitor is read-only and never places orders or changes signal thresholds. Its status endpoint will be `/api/monitor` after the PR is merged and the production Worker is deployed.
+
+**This monitor is not active in production yet.** See [monitoring architecture and rollout notes](docs/operations/monitoring.md), including the current GitHub runner issue, test status, free-tier limits and the ChatGPT/API-key boundary.
