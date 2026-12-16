@@ -46,18 +46,36 @@
   }
   var latestHigh=highs[highs.length-1]||null,latestLow=lows[lows.length-1]||null;
   var priorTrend=trend;
-  if(latestHigh&&previous.close<=latestHigh.price&&last.close>latestHigh.price){
-   var direction=trend==="BEARISH"?"BULLISH":"BULLISH";
-   events.push({type:trend==="BEARISH"?"CHOCH":"BOS",direction:direction,level:latestHigh.price,close:last.close,pivotIndex:latestHigh.index,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Sulkeutunut hinta ylitti viimeisimmän vahvistetun swing-huipun."});
-   trend="BULLISH";
-  }else if(latestLow&&previous.close>=latestLow.price&&last.close<latestLow.price){
-   var down=trend==="BULLISH"?"BEARISH":"BEARISH";
-   events.push({type:trend==="BULLISH"?"CHOCH":"BOS",direction:down,level:latestLow.price,close:last.close,pivotIndex:latestLow.index,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Sulkeutunut hinta alitti viimeisimmän vahvistetun swing-pohjan."});
-   trend="BEARISH";
-  }else if(latestHigh&&last.high>latestHigh.price&&last.close<latestHigh.price){
-   events.push({type:"BEARISH_SWEEP",direction:"BEARISH",level:latestHigh.price,close:last.close,description:"Hinta kävi swing-huipun yläpuolella mutta sulkeutui takaisin sen alle."});
+  function firstConfirmedBreak(pivot,direction){
+   if(!pivot)return -1;
+   for(var index=pivot.confirmedAt;index<clean.length;index++){
+    if(direction==="BULLISH"?clean[index].close>pivot.price:clean[index].close<pivot.price)return index;
+   }
+   return -1;
+  }
+  var bullishBreakIndex=firstConfirmedBreak(latestHigh,"BULLISH");
+  var bearishBreakIndex=firstConfirmedBreak(latestLow,"BEARISH");
+  var breakEvent=null;
+  if(bullishBreakIndex>=0&&(bearishBreakIndex<0||bullishBreakIndex>=bearishBreakIndex)){
+   var bullishBreakBar=clean[bullishBreakIndex];
+   breakEvent={type:priorTrend==="BEARISH"?"CHOCH":"BOS",direction:"BULLISH",level:latestHigh.price,
+    close:bullishBreakBar.close,pivotIndex:latestHigh.index,pivotConfirmedAtIndex:latestHigh.confirmedAt,
+    confirmedAtIndex:bullishBreakIndex,confirmedAtTime:Number.isFinite(bullishBreakBar.closeTime)?bullishBreakBar.closeTime:null,
+    current:bullishBreakIndex===clean.length-1,
+    description:"Sulkeutunut hinta ylitti vahvistetun swing-huipun ensimmäisen kerran vahvistuksen jälkeen."};
+  }else if(bearishBreakIndex>=0){
+   var bearishBreakBar=clean[bearishBreakIndex];
+   breakEvent={type:priorTrend==="BULLISH"?"CHOCH":"BOS",direction:"BEARISH",level:latestLow.price,
+    close:bearishBreakBar.close,pivotIndex:latestLow.index,pivotConfirmedAtIndex:latestLow.confirmedAt,
+    confirmedAtIndex:bearishBreakIndex,confirmedAtTime:Number.isFinite(bearishBreakBar.closeTime)?bearishBreakBar.closeTime:null,
+    current:bearishBreakIndex===clean.length-1,
+    description:"Sulkeutunut hinta alitti vahvistetun swing-pohjan ensimmäisen kerran vahvistuksen jälkeen."};
+  }
+  if(breakEvent){events.push(breakEvent);trend=breakEvent.direction;}
+  else if(latestHigh&&last.high>latestHigh.price&&last.close<latestHigh.price){
+   events.push({type:"BEARISH_SWEEP",direction:"BEARISH",level:latestHigh.price,close:last.close,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Hinta kävi swing-huipun yläpuolella mutta sulkeutui takaisin sen alle."});
   }else if(latestLow&&last.low<latestLow.price&&last.close>latestLow.price){
-   events.push({type:"BULLISH_SWEEP",direction:"BULLISH",level:latestLow.price,close:last.close,description:"Hinta kävi swing-pohjan alapuolella mutta sulkeutui takaisin sen yläpuolelle."});
+   events.push({type:"BULLISH_SWEEP",direction:"BULLISH",level:latestLow.price,close:last.close,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Hinta kävi swing-pohjan alapuolella mutta sulkeutui takaisin sen yläpuolelle."});
   }
   var tolerance=Number.isFinite(options.equalTolerancePct)?Math.max(0.0001,Math.min(0.01,options.equalTolerancePct)):0.001;
   var levels=[];
