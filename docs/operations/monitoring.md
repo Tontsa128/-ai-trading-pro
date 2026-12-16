@@ -23,7 +23,7 @@ A failed or missing check is recorded as degraded or critical. The monitor never
 - Schedule: `*/15 * * * *` (UTC).
 - Database: Cloudflare D1 `rahasampo-monitor`, EU jurisdiction, primary region EEUR.
 - Table: `monitor_runs`, one compact JSON report per run.
-- Retention: no automatic deletion is currently configured. The report is intentionally compact; review storage usage periodically.
+- Retention: reports older than 180 days are deleted automatically after each successful run; an indexed timestamp keeps cleanup bounded.
 - Read endpoint: `GET /api/monitor`.
 - Other methods to this endpoint return HTTP 405.
 - Responses are `no-store`; no private exchange keys, account balances or user secrets are collected.
