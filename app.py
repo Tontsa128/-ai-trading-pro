@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from radar_indicators import add_indicators, signal_context_is_valid, validate_ohlcv
+from radar_indicators import add_indicators, calculate_spot_position, evaluate_signal_gates, signal_context_is_valid, validate_ohlcv
 
 
 # ============================================================
@@ -113,7 +113,7 @@ candles = st.sidebar.slider("Kynttilöitä", 80, 300, 170, 10)
 st.sidebar.divider()
 
 show_fast = st.sidebar.checkbox("EMA9 / EMA21", True)
-show_slow = st.sidebar.checkbox("EMA50 / EMA100", True)
+show_slow = st.sidebar.checkbox("EMA50 / EMA200", True)
 show_vwap = st.sidebar.checkbox("VWAP", False)
 show_levels = st.sidebar.checkbox("Support / Resistance", True)
 show_patterns = st.sidebar.checkbox("Pattern-merkinnät", True)
@@ -121,6 +121,14 @@ live_on = st.sidebar.toggle("Live päällä", True)
 
 st.sidebar.divider()
 learning_on = st.sidebar.toggle("Oppiminen päällä", True)
+
+st.sidebar.divider()
+st.sidebar.subheader("Riskilaskuri — USDT Spot")
+risk_capital = st.sidebar.number_input("Tilin arvo (USDT)", min_value=0.0, value=10000.0, step=100.0)
+risk_pct = st.sidebar.selectbox("Riski / kauppa", [0.25, 0.50, 0.75, 1.00], index=1, format_func=lambda value: f"{value:.2f}%")
+max_exposure_pct = st.sidebar.selectbox("Pääoman käyttö", [10, 25, 50], index=1, format_func=lambda value: f"{value}%")
+fee_pct = st.sidebar.number_input("Kaupankäyntikulu / puoli (%)", min_value=0.0, value=0.10, step=0.01)
+slippage_pct = st.sidebar.number_input("Lipsuma / puoli (%)", min_value=0.0, value=0.05, step=0.01)
 
 if st.sidebar.button("🔄 Resetoi data"):
     st.session_state.df = None
@@ -208,6 +216,54 @@ def get_klines(symbol_code, interval_code, limit_count):
     raise RuntimeError(last_error)
 
 
+
+def get_market_snapshot(symbol_code):
+    """Fetch public Binance Spot bid/ask and last aggregate trade; reject stale quotes."""
+    base_urls = ["https://api.binance.com", "https://data-api.binance.vision"]
+    last_error = "Binance live market snapshot unavailable."
+    for base_url in base_urls:
+        try:
+            headers = {"User-Agent": "Rahasampo-Radar/1.0"}
+            book_response = requests.get(
+                base_url + "/api/v3/ticker/bookTicker",
+                params={"symbol": symbol_code}, timeout=4, headers=headers,
+            )
+            book_response.raise_for_status()
+            book = book_response.json()
+            if not isinstance(book, dict) or book.get("symbol") != symbol_code:
+                raise ValueError("Invalid Binance book ticker payload.")
+            bid = float(book["bidPrice"])
+            ask = float(book["askPrice"])
+            if not np.isfinite([bid, ask]).all() or bid <= 0 or ask < bid:
+                raise ValueError("Invalid Binance bid/ask prices.")
+
+            trade_response = requests.get(
+                base_url + "/api/v3/aggTrades",
+                params={"symbol": symbol_code, "limit": 1}, timeout=4, headers=headers,
+            )
+            trade_response.raise_for_status()
+            trades = trade_response.json()
+            if not isinstance(trades, list) or not trades:
+                raise ValueError("Binance returned no recent aggregate trade.")
+            trade = trades[-1]
+            trade_price = float(trade["p"])
+            trade_time = int(trade["T"])
+            age_ms = int(time.time() * 1000) - trade_time
+            if not np.isfinite(trade_price) or trade_price <= 0:
+                raise ValueError("Invalid Binance aggregate trade price.")
+            spread_pct = (ask - bid) / ((ask + bid) / 2) * 100
+            return {
+                "bid": bid, "ask": ask, "spread_pct": spread_pct,
+                "price": trade_price, "age_ms": age_ms,
+            }
+        except Exception as error:
+            last_error = str(error)
+    return {
+        "bid": np.nan, "ask": np.nan, "spread_pct": np.nan,
+        "price": np.nan, "age_ms": np.nan, "error": last_error,
+    }
+
+
 def load_data():
     try:
         if st.session_state.df is None:
@@ -237,19 +293,19 @@ def load_data():
 def higher_tf_bias(symbol_code):
     result = {}
 
-    for htf in ["5m", "15m", "1h", "4h"]:
+    for htf in ["4h", "1d"]:
         try:
-            d = add_indicators(get_klines(symbol_code, htf, 180))
-            if len(d) < 101:
+            d = add_indicators(get_klines(symbol_code, htf, 260))
+            if len(d) < 220:
                 raise ValueError("Not enough closed candles for higher-timeframe indicators.")
             last = d.iloc[-1]
 
-            if not np.isfinite([last.EMA50, last.EMA100, last.Close]).all():
+            if not np.isfinite([last.EMA9, last.EMA21, last.EMA50, last.EMA200, last.Close]).all():
                 raise ValueError("Higher-timeframe indicators are not ready.")
 
-            if last.Close > last.EMA50 > last.EMA100:
+            if last.Close > last.EMA200 and last.EMA50 > last.EMA200 and last.EMA9 > last.EMA21:
                 result[htf] = "NOUSU"
-            elif last.Close < last.EMA50 < last.EMA100:
+            elif last.Close < last.EMA200 and last.EMA50 < last.EMA200 and last.EMA9 < last.EMA21:
                 result[htf] = "LASKU"
             else:
                 result[htf] = "EPÄSELVÄ"
@@ -257,19 +313,12 @@ def higher_tf_bias(symbol_code):
         except Exception:
             result[htf] = "?"
 
-    bull = sum(v == "NOUSU" for v in result.values())
-    bear = sum(v == "LASKU" for v in result.values())
-
-    if bull >= 3:
-        return "VAHVA NOUSU", result
-    if bear >= 3:
-        return "VAHVA LASKU", result
-    if bull >= 2:
+    if result.get("4h") == result.get("1d") == "NOUSU":
         return "NOUSU", result
-    if bear >= 2:
+    if result.get("4h") == result.get("1d") == "LASKU":
         return "LASKU", result
-
     return "EPÄSELVÄ", result
+
 
 
 # ============================================================
@@ -277,10 +326,13 @@ def higher_tf_bias(symbol_code):
 # ============================================================
 
 def support_resistance(df):
-    d = df.tail(120)
+    # Match the browser engine: prior 30 fully closed candles, excluding the signal candle.
+    d = df.iloc[-31:-1].tail(30)
+    if len(d) != 30:
+        raise ValueError("Not enough prior closed candles for support/resistance.")
     return (
-        float(d["Low"].quantile(0.08)),
-        float(d["High"].quantile(0.92)),
+        float(d["Low"].min()),
+        float(d["High"].max()),
         float(d["Close"].median()),
     )
 
@@ -289,7 +341,7 @@ def range_filter(df):
     d = df.tail(50)
     price = float(df.Close.iloc[-1])
     range_pct = (d.High.max() - d.Low.min()) / price
-    ema_gap = abs(df.EMA50.iloc[-1] - df.EMA100.iloc[-1]) / price
+    ema_gap = abs(df.EMA50.iloc[-1] - df.EMA200.iloc[-1]) / price
     return range_pct < 0.0026 and ema_gap < 0.0013
 
 
@@ -664,7 +716,7 @@ def ai_engine(df):
     live = df.iloc[-1]
     closed = df.copy()
     required_indicators = (
-        live.EMA9, live.EMA21, live.EMA50, live.EMA100, live.RSI,
+        live.EMA9, live.EMA21, live.EMA50, live.EMA200, live.RSI,
         live.MACD, live.MACD_SIGNAL, live.MACD_HIST, live.ATR, live.VOL_MA, live.VWAP,
     )
     if not np.isfinite(required_indicators).all() or live.ATR <= 0 or live.VOL_MA <= 0:
@@ -713,13 +765,13 @@ def ai_engine(df):
         score -= 7
         notes.append("Hinta EMA50 alapuolella")
 
-    if price > live.EMA100:
+    if price > live.EMA200:
         score += 7
-        notes.append("Hinta EMA100 yläpuolella")
+        notes.append("Hinta EMA200 yläpuolella")
 
-    if price < live.EMA100:
+    if price < live.EMA200:
         score -= 7
-        notes.append("Hinta EMA100 alapuolella")
+        notes.append("Hinta EMA200 alapuolella")
 
     if price > live.VWAP:
         score += 4
@@ -820,31 +872,67 @@ def ai_engine(df):
     if signal_context_valid and no_trade and abs(final) < 18:
         level = "EI TREIDIÄ"
 
-    confidence = int(min(95, max(45, 50 + abs(final) * 0.45)))
 
-    atr = max(float(live.ATR), price * 0.001)
+    # Hard BUY/SELL gates match the browser strategy; the score is diagnostic only.
+    quote = get_market_snapshot(symbol)
+    prior_levels = closed.iloc[-31:-1]
+    prior_support = float(prior_levels["Low"].min()) if len(prior_levels) == 30 else np.nan
+    prior_resistance = float(prior_levels["High"].max()) if len(prior_levels) == 30 else np.nan
+    last_bar = {
+        "close": float(live.Close), "ema9": float(live.EMA9), "ema21": float(live.EMA21),
+        "ema50": float(live.EMA50), "ema200": float(live.EMA200), "rsi": float(live.RSI),
+        "macd_hist": float(live.MACD_HIST), "atr": float(live.ATR),
+        "atr_pct": float(live.ATR_PCT), "adx": float(live.ADX),
+        "pdi": float(live.PDI), "mdi": float(live.MDI),
+        "volume_ratio": float(live.VOLUME_RATIO),
+    }
+    decision, gate_reasons = evaluate_signal_gates(
+        last_bar, details, quote["spread_pct"], quote["price"], quote["age_ms"], len(closed), prior_support, prior_resistance
+    )
+    if no_trade:
+        decision = "WAIT"
+        gate_reasons.append("Sivuttaismarkkinan range-suodatin estää uuden signaalin.")
+    if decision == "BUY":
+        level = "OSTA"
+        final = max(final, 38)
+    elif decision == "SELL":
+        level = "MYY"
+        final = min(final, -38)
+    else:
+        level = "ODOTA"
+        final = 0
+        notes.extend(gate_reasons or ["Kaikki BUY/SELL-ehdot eivät täyty."])
+    if quote.get("error"):
+        notes.append("Binance book ticker: " + quote["error"])
+    else:
+        notes.append(f"Binance bid/ask spread: {quote['spread_pct']:.4f}%")
+
+    if decision in ("BUY", "SELL") and np.isfinite(quote.get("price", np.nan)):
+        price = float(quote["price"])
+    atr = float(live.ATR)
 
     if "OSTA" in level:
-        stop = price - atr * 1.25
-        target = price + atr * 2.2
+        stop = price - atr * 1.5
+        target = price + atr * 2.5
         direction = "OSTA"
-    elif "MYY" in level:
-        stop = price + atr * 1.25
-        target = price - atr * 2.2
-        direction = "MYY"
     else:
+        # Spot-only: SELL is a reduce/avoid signal, never a synthetic short entry.
         stop = None
         target = None
-        direction = "ODOTA"
+        direction = "MYY" if "MYY" in level else "ODOTA"
 
     rr = None
     if stop is not None and target is not None:
         rr = abs(target - price) / abs(price - stop)
 
+    risk_plan = calculate_spot_position(
+        decision, price, stop, target, risk_capital, risk_pct,
+        max_exposure_pct, fee_pct, slippage_pct, quote["spread_pct"],
+    )
+
     return {
         "level": level,
         "score": final,
-        "confidence": confidence,
         "price": price,
         "support": support,
         "resistance": resistance,
@@ -860,6 +948,7 @@ def ai_engine(df):
         "triangle": triangle_name,
         "triangle_lines": triangle_lines,
         "power": power_name,
+        "risk_plan": risk_plan,
     }
 
 
@@ -869,7 +958,7 @@ def ai_engine(df):
 
 def signal_box(ai):
     level = ai["level"]
-    conf = ai["confidence"]
+    score = ai["score"]
 
     if "OSTA" in level and "TARKKAILU" not in level:
         cls = "buy"
@@ -885,7 +974,7 @@ def signal_box(ai):
         cls = "wait"
 
     st.markdown(
-        f'<div class="signal {cls}">{level}<br>{conf}%</div>',
+        f'<div class="signal {cls}">{level}<br>Pisteet {score:+d} / 100</div>',
         unsafe_allow_html=True,
     )
 
@@ -915,7 +1004,7 @@ def draw_chart(df, ai):
 
     if show_slow:
         fig.add_trace(go.Scatter(x=d.index, y=d.EMA50, name="EMA50", mode="lines", line=dict(color="#facc15", width=2.3)))
-        fig.add_trace(go.Scatter(x=d.index, y=d.EMA100, name="EMA100", mode="lines", line=dict(color="#c084fc", width=2.3)))
+        fig.add_trace(go.Scatter(x=d.index, y=d.EMA200, name="EMA200", mode="lines", line=dict(color="#c084fc", width=2.3)))
 
     if show_vwap:
         fig.add_trace(go.Scatter(x=d.index, y=d.VWAP, name="VWAP", mode="lines", line=dict(color="#22d3ee", width=2)))
@@ -968,7 +1057,6 @@ def remember(ai):
         "Signaali": ai["level"],
         "Hinta": round(ai["price"], 4),
         "Score": ai["score"],
-        "Varmuus": ai["confidence"],
         "Pattern": ai["triangle"],
         "Structure": ai["structure"],
     }
@@ -1029,7 +1117,20 @@ def run_app():
             st.write(f"Target: **{ai['target']:,.4f}**")
             st.write(f"RR: **1:{ai['rr']:.2f}**")
         else:
-            st.write("Ei vielä selkeää entryä.")
+            st.write("Ei vielä selkeää entryä. MYY tarkoittaa omistuksen vähentämistä tai uuden oston välttämistä, ei shorttausta.")
+        plan = ai["risk_plan"]
+        if plan["quantity"] > 0:
+            st.write(f"Määrä: **{plan['quantity']:.8f}**")
+            st.write(f"Position arvo: **{plan['notional_usdt']:,.2f} USDT**")
+            st.write(f"Riskibudjetti: **{plan['risk_budget_usdt']:,.2f} USDT**")
+            st.write(f"Arvioitu tappio kuluineen: **{plan['estimated_loss_usdt']:,.2f} USDT**")
+            st.write(f"Arvioitu nettotavoite: **{plan['estimated_gain_usdt']:,.2f} USDT**")
+            st.write(f"Arvioitu kitka / puoli: **{plan['per_side_friction_pct']:.4f}%**")
+            st.caption("Laskelma on arvio: määrä ei vielä huomioi Binance-symbolin lot size- tai min notional -rajoja eikä lähetä toimeksiantoa.")
+        elif ai["direction"] == "MYY":
+            st.write("Spot-myyntiin ei lasketa määrää ilman käyttäjän omistussaldoa.")
+        else:
+            st.write("Positiokokoa ei ehdoteta ennen vahvistettua BUY-signaalia.")
         st.markdown("</div>", unsafe_allow_html=True)
 
     with b:
