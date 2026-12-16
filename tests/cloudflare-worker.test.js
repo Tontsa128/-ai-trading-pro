@@ -10,7 +10,7 @@ async function run() {
 
   try {
     global.fetch = async (request) => {
-      requests.push(new URL(request.url));
+      requests.push(request);
       if (new URL(request.url).pathname === "/api/market") {
         return new Response(JSON.stringify({ price: "123.45" }), {
           status: 200,
@@ -37,13 +37,20 @@ async function run() {
     };
 
     const market = await worker.fetch(
-      new Request("https://preview.example/api/market?endpoint=ticker24hr&symbol=BTCUSDT"),
+      new Request("https://preview.example/api/market?endpoint=ticker24hr&symbol=BTCUSDT&url=https%3A%2F%2Fattacker.example%2Fsteal", {
+        headers: { authorization: "Bearer browser-secret", cookie: "session=browser-secret", "x-api-key": "browser-secret" }
+      }),
       { ASSETS: { fetch: async () => { throw new Error("API must not fall through to assets"); } } }
     );
     assert.equal(market.status, 200);
-    assert.equal(requests[0].origin, "https://ai-trading-pro-azure.vercel.app");
-    assert.equal(requests[0].pathname, "/api/market");
-    assert.equal(requests[0].search, "?endpoint=ticker24hr&symbol=BTCUSDT");
+    const upstreamMarketUrl = new URL(requests[0].url);
+    assert.equal(upstreamMarketUrl.origin, "https://ai-trading-pro-azure.vercel.app");
+    assert.equal(upstreamMarketUrl.pathname, "/api/market");
+    assert.equal(upstreamMarketUrl.search, "?endpoint=ticker24hr&symbol=BTCUSDT&url=https%3A%2F%2Fattacker.example%2Fsteal");
+    assert.equal(requests[0].headers.get("authorization"), null);
+    assert.equal(requests[0].headers.get("cookie"), null);
+    assert.equal(requests[0].headers.get("x-api-key"), null);
+    assert.equal(requests[0].redirect, "error");
     assert.match(market.headers.get("cache-control"), /no-store/);
     assert.equal(market.headers.get("set-cookie"), null);
     assert.deepEqual(await market.json(), { price: "123.45" });
@@ -53,9 +60,10 @@ async function run() {
       { ASSETS: { fetch: async () => { throw new Error("eToro API must not fall through to assets"); } } }
     );
     assert.equal(etoroSearch.status, 200);
-    assert.equal(requests[1].origin, "https://ai-trading-pro-azure.vercel.app");
-    assert.equal(requests[1].pathname, "/api/etoro");
-    assert.equal(requests[1].search, "?action=search&q=Apple");
+    const upstreamEtoroUrl = new URL(requests[1].url);
+    assert.equal(upstreamEtoroUrl.origin, "https://ai-trading-pro-azure.vercel.app");
+    assert.equal(upstreamEtoroUrl.pathname, "/api/etoro");
+    assert.equal(upstreamEtoroUrl.search, "?action=search&q=Apple");
     assert.match(etoroSearch.headers.get("cache-control"), /s-maxage=30/);
 
     const etoroRates = await worker.fetch(
