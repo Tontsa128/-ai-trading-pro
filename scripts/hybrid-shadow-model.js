@@ -8,7 +8,11 @@ const MIN_PER_CLASS = 20;
 const FEATURE_COUNT = 10;
 
 function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
-function finite(x) { const n = Number(x); return Number.isFinite(n) ? n : null; }
+function finite(x) {
+  if (x === null || x === undefined || (typeof x === "string" && x.trim() === "")) return null;
+  const n = Number(x);
+  return Number.isFinite(n) ? n : null;
+}
 
 function featureVector(signal) {
   if (!signal || !["BUY", "SELL"].includes(signal.signalDirection)) return null;
