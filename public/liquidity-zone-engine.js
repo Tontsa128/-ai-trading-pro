@@ -72,7 +72,8 @@
   }
   if(found<0)return {state:"OK",zones:[],reason:"NO_OPPOSITE_CANDLE"};
   var ob=bars[found],invalidIndex=null,invalidTime=null,mitigationIndex=null,mitigationTime=null;
-  for(var j=found+1;j<=lastIndex;j++){
+  // A block becomes eligible for mitigation only once its structure break is confirmed.
+  for(var j=Math.max(found+1,breakIndex);j<=lastIndex;j++){
    var invalid=bull?bars[j].close<ob.low:bars[j].close>ob.high;
    if(invalid){invalidIndex=j;invalidTime=Number.isFinite(bars[j].closeTime)?bars[j].closeTime:null;break;}
    if(mitigationIndex===null&&bars[j].low<=ob.high&&bars[j].high>=ob.low){
