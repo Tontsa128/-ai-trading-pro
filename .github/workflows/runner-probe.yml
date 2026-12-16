@@ -1,0 +1,19 @@
+name: Runner allocation probe
+
+on:
+  push:
+    branches:
+      - diagnostics/runner-probe-20261216
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm GitHub-hosted runner allocation
+        run: |
+          echo "RUNNER_ALLOCATION_OK"
+          echo "runner=$RUNNER_OS"
+          echo "arch=$RUNNER_ARCH"
