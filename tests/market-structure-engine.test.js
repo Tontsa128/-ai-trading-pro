@@ -23,6 +23,10 @@ assert.equal(continuedBreak.events.filter(x=>x.type==="BOS"||x.type==="CHOCH").l
 assert.equal(continuedBreak.events.find(x=>x.type==="BOS"||x.type==="CHOCH").confirmedAtIndex,firstBreak.events.find(x=>x.type==="BOS"||x.type==="CHOCH").confirmedAtIndex,"historical break keeps its original confirmation index on later candles");
 const recross=M.analyze([...rising,b(14,16,13,15.5,14),b(15.5,16,14,14.5,15),b(14.5,16.5,14,16,16)]);
 assert.equal(recross.events.filter(x=>x.type==="BOS"||x.type==="CHOCH").length,1,"a recross of an already broken swing level does not create a duplicate BOS/CHOCH");
+const laterPivotContext=M.analyze([...rising,b(14,16,13,15.5,14),b(15.5,17,15,16.5,15),b(16.5,16.8,15.5,16,16),b(16,16.2,15,15.5,17)]);
+const retainedBreak=laterPivotContext.events.find(x=>x.type==="BOS"||x.type==="CHOCH");
+assert.ok(retainedBreak,"the last confirmed structure break remains available after a newer pivot forms");
+assert.equal(retainedBreak.confirmedAtIndex,firstBreak.events.find(x=>x.type==="BOS"||x.type==="CHOCH").confirmedAtIndex,"a later unbroken pivot does not hide the prior confirmed break used by Order Block analysis");
 const invalid=M.analyze([b(1,2,.5,1,0),b(1,2,.5,1,1),{open:1,high:0,low:2,close:1},b(1,2,.5,1,3),b(1,2,.5,1,4)]);
 assert.equal(invalid.state,"INVALID_DATA","malformed OHLC series fails closed");
 const insufficient=M.analyze([b(1,2,.5,1,0),b(1,2,.5,1,1)]);
