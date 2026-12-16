@@ -265,3 +265,24 @@ Kaikki alla olevat ovat projektien virallisia GitHub-repositorioita tai dokument
 Älä tuo yhtäkään ulkoista bottia kokonaisena Rahasampoon. Älä kopioi GPL/LGPL-koodia ilman lisenssiarviota. Älä muuta strategian rajoja, lisää oikeita toimeksiantoja tai väitä strategiaa tuottavaksi tämän tutkimuksen perusteella.
 
 Tämä dokumentti on tekninen tutkimus- ja toteutussuunnitelma. Se ei ole väite siitä, että ulkoiset botit olisi ajettu tai että ehdotetut ominaisuudet olisi jo toteutettu Rahasampoon.
+
+
+## 9. Jatkoauditointi 16.12.2026 – PR #58:n konkreettiset korjaukset
+
+PR #58:n lähdekoodin jatkotarkastuksessa löytyi kolme toteutustason ongelmaa, joihin tehtiin korjaukset suoraan PR:n kehityshaaraan `feat/canonical-hybrid-shadow-engine`. Muutokset eivät ole `main)-haarassa eivätkä tuotannossa.
+
+1. **Binance REST -bookTickerin aikaleima.** Aiempi toteutus käytti 24h tickerin `closeTime)-arvoa ikään kuin se olisi bid/ask-bookTickerin tapahtuma-aika. REST bookTicker ei palauta omaa tapahtuma-aikaleimaa. Uusi `scripts/market-snapshot.js` erottaa viimeisimmän kaupan ajan, paikallisen snapshotin vastaanottoajan ja pyyntöviiveen. Tuoreus ilmaistaan nimenomaisesti paikallisen REST-vastaanoton perusteella; tämä ei väitä tuntevansa pörssin sisäistä book-update-aikaa. Paper- ja forward-putket käyttävät samaa normalisointia.
+2. **Puuttuvien ML-piirteiden käsittely.** `Number(null)` ja `Number("")` tuottavat nollan. Shadow-mallin numeerinen parseri hylkää nyt null-, undefined- ja tyhjät merkkijonot ennen muunnosta. Lisättiin regressiotestit.
+3. **Virheellisen OHLC-datan hylkääminen.** `resolveLongExit` tarkistaa nyt myös open/close-sijainnin high-low-alueen sisällä, hinnan positiivisuuden ja kaikkien OHLC-arvojen äärellisyyden. Lisättiin virheellisten kynttilöiden testit molempiin moottorikopioihin.
+
+Lisäksi lisättiin `tests/market-snapshot.test.js` ja kytkettiin se `npm test)-komentoon.
+
+### Validoinnin tila
+
+GitHub Actions käynnisti PR #58:n uusien commitien jälkeen useita testityönkulkuja, mutta kaikki epäonnistuivat ennen ensimmäistäkään suoritusvaihetta: job-tuloksissa `steps: null`. Myös aiempien main-haaran ajastettujen paper-, forward- ja historiallisten työnkulkujen ajot epäonnistuivat samalla tavalla. Tämä ei ole testien läpäisy eikä koodin testitulos. Täysi testisarja on edelleen ajettava oikealla GitHub Actions runnerilla tai luotettavassa paikallisessa ympäristössä.
+
+PR #58:n alkuperäinen base oli commit `108d212`; tarkastushetkellä `main) oli edennyt siitä kahdella commitilla. PR-haara on päivitettävä nykyisen mainin päälle ja konfliktit tarkastettava ennen yhdistämistä.
+
+### Päätös
+
+PR #58 pysyy avoimena. Korjaukset on työnnetty sen kehityshaaraan, mutta niitä ei ole yhdistetty main-haaraan eikä julkaistu tuotantoon. Yhdistämistä ei suositella ennen kuin haara on päivitetty, testit todella suorittuvat ja paper-/forward-raporttien sisältö on tarkastettu oikealla markkinadatalla.
