@@ -70,15 +70,15 @@
   }
   if(found<0)return {state:"OK",zones:[],reason:"NO_OPPOSITE_CANDLE"};
   var ob=bars[found],invalid=bull?last.close<ob.low:last.close>ob.high;
-  var mitigated=false,mitigationIndex=null;
-  for(var j=found+1;j<lastIndex;j++){
-   if(bull?bars[j].low<=ob.high:bars[j].high>=ob.low){mitigated=true;mitigationIndex=j;break;}
+  var mitigated=false,mitigationIndex=null,mitigationTime=null;
+  for(var j=found+1;j<=lastIndex;j++){
+   if(bull?bars[j].low<=ob.high:bars[j].high>=ob.low){mitigated=true;mitigationIndex=j;mitigationTime=Number.isFinite(bars[j].closeTime)?bars[j].closeTime:null;break;}
   }
   var zone={type:bull?"BULLISH_ORDER_BLOCK":"BEARISH_ORDER_BLOCK",direction:bull?"BULLISH":"BEARISH",
    low:ob.low,high:ob.high,midpoint:(ob.low+ob.high)/2,createdIndex:found,
    createdAt:Number.isFinite(ob.closeTime)?ob.closeTime:null,breakType:event.type,
    breakLevel:event.level,state:invalid?"INVALIDATED":mitigated?"MITIGATED":"UNTESTED",
-   mitigationIndex:mitigationIndex};
+   mitigationIndex:mitigationIndex,mitigationTime:mitigationTime};
   return {state:"OK",zones:invalid?[]:[zone],reason:invalid?"INVALIDATED":null};
  }
  function analyze(bars,structure,options){
