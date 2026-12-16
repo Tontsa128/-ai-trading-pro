@@ -109,4 +109,15 @@ assert.equal(typeof deployedBacktest.winRate, "number",
 assert.equal(typeof deployedBacktest.profitFactor, "number",
   "dashboard backtest must return profit factor");
 
-console.log("Dashboard engine integration tests passed: deployed API, indicators, signals, and backtest match the canonical engine.");
+const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
+for (const script of ["price-action-engine.js", "market-structure-engine.js", "liquidity-zone-engine.js", "hybrid-decision-engine.js"]) {
+  assert.ok(dashboardHtml.includes('/' + script), "dashboard loads the research module " + script);
+}
+const canonicalDecisionAt = dashboardHtml.indexOf("var signal=TradingEngine.evaluateSignal");
+const researchRenderAt = dashboardHtml.indexOf("renderResearch(signal,main,higher);");
+assert.ok(canonicalDecisionAt >= 0 && researchRenderAt > canonicalDecisionAt,
+  "research engines run after the canonical decision and cannot replace its output");
+assert.ok(dashboardHtml.includes("Piste ei ole onnistumistodennäköisyys."),
+  "hybrid research score is explicitly not presented as a win probability");
+
+console.log("Dashboard engine integration tests passed: canonical decision parity and isolated hybrid research UI.");
