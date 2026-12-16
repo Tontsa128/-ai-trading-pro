@@ -9,6 +9,7 @@ const BINANCE_HOSTS = [
   "https://api.binance.com"
 ];
 const QUOTE_MAX_AGE_MS = 30_000;
+const LAST_TRADE_MAX_AGE_MS = 60_000;
 const CANDLE_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const MAX_SPREAD_PCT = 0.15;
 const VERCEL_ORIGIN = "https://ai-trading-pro-azure.vercel.app";
@@ -79,8 +80,10 @@ async function checkSymbol(symbol, nowMs, fetchImpl) {
     const ask = Number(book && book.askPrice);
     const observedAtMs = Math.max(tickerResult.receivedAtMs, bookResult.receivedAtMs);
     const quoteAgeMs = nowMs - observedAtMs;
-    if (![price,lastTradeTime,bid,ask,quoteAgeMs].every(Number.isFinite) ||
-        price <= 0 || lastTradeTime <= 0 || lastTradeTime > nowMs + 5000 ||
+    const lastTradeAgeMs = nowMs - lastTradeTime;
+    if (![price,lastTradeTime,bid,ask,quoteAgeMs,lastTradeAgeMs].every(Number.isFinite) ||
+        ticker.symbol !== symbol || book.symbol !== symbol ||
+        price <= 0 || lastTradeTime <= 0 || lastTradeAgeMs < 0 || lastTradeAgeMs > LAST_TRADE_MAX_AGE_MS ||
         bid <= 0 || ask < bid || quoteAgeMs < 0 || quoteAgeMs > QUOTE_MAX_AGE_MS) {
       throw new Error("Invalid or stale Binance quote snapshot");
     }
@@ -94,7 +97,7 @@ async function checkSymbol(symbol, nowMs, fetchImpl) {
       symbol, status: "ok", price, bid, ask, spreadPct,
       spreadStatus: spreadPct <= MAX_SPREAD_PCT ? "within-threshold" : "above-threshold",
       quoteAgeMs, quoteObservedAtUtc: new Date(observedAtMs).toISOString(),
-      lastTradeTimeUtc: new Date(lastTradeTime).toISOString(),
+      lastTradeAgeMs, lastTradeTimeUtc: new Date(lastTradeTime).toISOString(),
       candleCloseTimeUtc: new Date(candle.closeTime).toISOString(),
       candleAgeMs, candleFresh: true, quoteFresh: true
     };
@@ -203,9 +206,11 @@ async function runMonitor(env, scheduledTime = Date.now(), fetchImpl = fetch) {
     safeguards: {
       noExchangeOrders: true,
       noPrivateExchangeCredentials: true,
-      staleDataBlocksSignals: true,
+      doesNotGenerateSignals: true,
+      tradingEngineSignalGuardsRemainAuthoritative: true,
       maxSpreadPct: MAX_SPREAD_PCT,
       maxQuoteAgeMs: QUOTE_MAX_AGE_MS,
+      maxLastTradeAgeMs: LAST_TRADE_MAX_AGE_MS,
       maxCandleAgeMs: CANDLE_MAX_AGE_MS
     }
   };
