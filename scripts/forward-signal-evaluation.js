@@ -6,6 +6,7 @@ global.window = global;
 require("../public/trading-engine.js");
 const E = global.TradingEngine;
 const HybridShadow = require("./hybrid-shadow-model.js");
+const { normalizeMarketSnapshot } = require("./market-snapshot.js");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -170,17 +171,13 @@ async function getBars(symbol, interval, limit) {
   return E.enrich(E.parseKlines(raw, Date.now()));
 }
 async function getMarket(symbol) {
+  const requestStartedAtMs = Date.now();
   const [ticker, book] = await Promise.all([
     getJson("/api/v3/ticker/24hr?symbol=" + symbol),
     getJson("/api/v3/ticker/bookTicker?symbol=" + symbol)
   ]);
-  const market = { price: Number(ticker.lastPrice), closeTime: Number(ticker.closeTime), bid: Number(book.bidPrice), ask: Number(book.askPrice), change24hPct: Number(ticker.priceChangePercent) };
-  if (![market.price, market.closeTime, market.bid, market.ask].every(Number.isFinite) ||
-      market.price <= 0 || market.closeTime <= 0 || market.closeTime > Date.now() + 5000 ||
-      market.bid <= 0 || market.ask < market.bid) {
-    throw new Error("Invalid, future-dated or stale market quote");
-  }
-  return market;
+  const receivedAtMs = Date.now();
+  return normalizeMarketSnapshot(ticker, book, requestStartedAtMs, receivedAtMs);
 }
 function readJsonl(file) {
   if (!fs.existsSync(file)) return [];
@@ -256,6 +253,10 @@ async function run(dataDir) {
           price: market.price,
           bid: market.bid,
           ask: market.ask,
+          quoteObservedAtUtc: new Date(market.quoteObservedAtMs).toISOString(),
+          lastTradeTimeUtc: new Date(market.lastTradeTime).toISOString(),
+          quoteFreshnessBasis: market.quoteFreshnessBasis,
+          quoteSnapshotLatencyMs: market.quoteSnapshotLatencyMs,
           spreadPct: evaluated.spreadPct,
           change24hPct: market.change24hPct,
           signalDirection: evaluated.direction,
