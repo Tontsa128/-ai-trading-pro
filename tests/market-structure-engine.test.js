@@ -11,6 +11,8 @@ const rising=[
 const pivots=M.collectPivots(rising,2,2);
 assert.ok(pivots.highs.every(p=>p.confirmedAt===p.index+2),"swing highs publish only after right-side candles close");
 assert.ok(pivots.lows.every(p=>p.confirmedAt===p.index+2),"swing lows publish only after right-side candles close");
+assert.ok(pivots.highs.every(p=>p.confirmedAtTime===rising[p.confirmedAt].closeTime),"pivot confirmation timestamp is distinct from pivot candle timestamp");
+assert.ok(pivots.highs.every(p=>p.pivotTime===rising[p.index].closeTime),"pivot candle timestamp is retained separately");
 assert.ok(!pivots.highs.some(p=>p.index===rising.length-1),"latest unconfirmed candles cannot become pivots");
 assert.ok(pivots.highs.length>=2&&pivots.lows.length>=2,"the synthetic series contains enough confirmed swing points");
 assert.equal(M.analyze(rising).trend,"BULLISH","higher confirmed highs and higher confirmed lows define bullish structure");
