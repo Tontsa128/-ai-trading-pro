@@ -1,0 +1,51 @@
+RAHASAMPO RADAR — PROPRIETARY COMMERCIAL SOFTWARE LICENSE
+Version 1.0
+Copyright (c) 2026 Tontsa128. All rights reserved.
+
+IMPORTANT
+This is a custom proprietary license notice, not an OSI-approved open-source license. It applies only to materials in this repository that are owned or controlled by Tontsa128 (the "Rights Holder"). It does not replace or override the separate license terms of third-party components.
+
+1. OWNERSHIP
+The source code, documentation, models, strategies, user interface, designs, branding, and other materials in this repository, to the extent owned or controlled by the Rights Holder, are proprietary and protected by applicable intellectual-property laws. No ownership is transferred by access to this repository.
+
+2. NO GENERAL LICENSE GRANT
+Except for the limited permissions that GitHub's applicable terms necessarily provide for viewing and interacting with a public repository on GitHub, no license or other right is granted to you, whether by implication, estoppel, or otherwise.
+
+Without a separate written license signed by the Rights Holder, you may not, to the extent permitted by applicable law:
+- use, run, deploy, host, or make the software available as a product or service;
+- copy, reproduce, modify, adapt, translate, or create derivative works;
+- distribute, publish, sublicense, sell, rent, lease, or commercially exploit the software or derivative works;
+- use the software, its strategies, or its non-public materials to build or operate a competing product;
+- remove or alter copyright, proprietary, or attribution notices.
+
+3. COMMERCIAL PERMISSIONS
+Commercial evaluation, production use, redistribution, white-labelling, integration into another product, and access to any hosted or managed service require a separate written commercial agreement. That agreement must identify the licensed components, permitted users and purposes, territory (if relevant), term, fees, support obligations, and any redistribution rights.
+
+No payment, subscription, access to a demonstration, or communication with the Rights Holder creates a commercial license unless the parties expressly agree in writing.
+
+4. THIRD-PARTY MATERIALS
+This license does not apply to third-party software, libraries, datasets, APIs, fonts, images, trademarks, or other materials. Those materials remain subject to their own applicable terms and licenses. Where a third-party license grants rights that cannot lawfully be restricted by this notice, that third-party license controls for the relevant material.
+
+A dependency list or software bill of materials should be consulted before distribution. The Rights Holder does not claim ownership of third-party components.
+
+5. TRADEMARKS
+No trademark, service mark, trade name, logo, or brand license is granted by this notice. "Rahasampo Radar" and related branding may be used only with the applicable rights holder's permission, except where applicable law permits otherwise.
+
+6. NO WARRANTY
+To the maximum extent permitted by applicable law, the software and materials are provided "AS IS" and "AS AVAILABLE", without warranties or conditions of any kind, express or implied, including warranties of merchantability, fitness for a particular purpose, title, and non-infringement. The Rights Holder does not warrant that the software is accurate, uninterrupted, secure, error-free, or suitable for any particular trading or investment purpose.
+
+7. LIMITATION OF LIABILITY
+To the maximum extent permitted by applicable law, the Rights Holder will not be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for loss of profits, revenue, data, goodwill, trading capital, or business interruption, arising from or relating to the software or this notice. Nothing in this notice excludes or limits liability where such exclusion or limitation is prohibited by applicable law.
+
+8. COMPLIANCE WITH LAW
+Nothing in this notice is intended to restrict rights that cannot be restricted under mandatory applicable law, including applicable statutory exceptions and limitations.
+
+9. TERMINATION
+Any permission expressly granted under a separate written agreement may be terminated in accordance with that agreement. If you breach this notice or an applicable written license, you must stop the unauthorized activity, subject to any rights and procedures provided by applicable law.
+
+10. GOVERNING TERMS AND CONTACT
+Any separate commercial license must state its governing law, dispute-resolution process, and contact details. This notice alone does not select a governing law or create a commercial agreement.
+
+For commercial licensing enquiries, contact the repository owner through the contact details published on the project's official channels.
+
+END OF LICENSE
