@@ -36,7 +36,7 @@ async function run() {
           return Response.json({ lastPrice: "101", closeTime: now - 1000, priceChangePercent: "1" });
         }
         if (url.pathname.endsWith("/ticker/bookTicker")) {
-          return Response.json({ bidPrice: "100.9", askPrice: "101.1" });
+          return Response.json({ bidPrice: "100.95", askPrice: "101.05" });
         }
         if (url.pathname.endsWith("/klines")) {
           return Response.json([[now - 3_600_000, "100", "102", "99", "101", "12", now - 1]]);
@@ -85,6 +85,10 @@ async function run() {
     );
     assert.equal(latestResponse.status, 200);
     assert.equal((await latestResponse.json()).overallStatus, "healthy");
+    let scheduledTask;
+    await worker.scheduled({ scheduledTime: now }, env, { waitUntil(task) { scheduledTask = task; } });
+    await scheduledTask;
+    assert.equal(written.length, 2, "Cron handler persists a fresh monitoring run");
   } finally {
     global.fetch = originalFetch;
   }
