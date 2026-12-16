@@ -200,6 +200,9 @@ def evaluate_signal_gates(
     history_count: int,
     support: float,
     resistance: float,
+    fee_pct: float = 0.10,
+    slippage_pct: float = 0.05,
+    min_reward_cost_multiple: float = 1.5,
 ) -> tuple[str, list[str]]:
     """Conservative Python equivalent of the shared JavaScript BUY/SELL/WAIT gates."""
     reasons: list[str] = []
@@ -235,9 +238,27 @@ def evaluate_signal_gates(
         and 32 <= bar["rsi"] <= 50 and bar["adx"] >= 18
         and bar["mdi"] > bar["pdi"] and bar["volume_ratio"] >= 0.5
     )
+    # Match the JavaScript engine's round-trip cost/reward gate.
+    # Percent inputs are percentage points; half-spread is charged per side.
+    friction = fee_pct / 100.0 + slippage_pct / 100.0 + spread_pct / 200.0
+    target_distance = 2.5 * bar["atr"]
+    round_trip_cost_per_unit = (market_price + market_price + target_distance) * friction
+    cost_reward_ok = (
+        np.isfinite(friction) and friction >= 0
+        and np.isfinite(round_trip_cost_per_unit)
+        and target_distance >= round_trip_cost_per_unit * max(1.0, min_reward_cost_multiple)
+    )
+    if not cost_reward_ok:
+        reasons.append("Expected target does not cover round-trip trading costs by the required multiple.")
     # Support/resistance must be based on prior closed candles, excluding the signal candle.
-    long_room = np.isfinite(resistance) and (resistance - market_price) / bar["atr"] >= 0.5
-    short_room = np.isfinite(support) and (market_price - support) / bar["atr"] >= 0.5
+    long_room = (
+        np.isfinite(resistance) and (resistance - market_price) / bar["atr"] >= 0.5
+        and cost_reward_ok
+    )
+    short_room = (
+        np.isfinite(support) and (market_price - support) / bar["atr"] >= 0.5
+        and cost_reward_ok
+    )
     common_ok = not reasons
     if long_core and higher_timeframes == {"4h": "NOUSU", "1d": "NOUSU"} and common_ok and long_room:
         return "BUY", []
