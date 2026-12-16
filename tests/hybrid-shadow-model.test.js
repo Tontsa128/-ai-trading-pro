@@ -26,11 +26,15 @@ for (let n = 0; n < 120; n++) {
     metricType: "signal_value_not_executable_trade_pnl"
   });
 }
+signals.push(signal("null-return", "BUY", 122), signal("empty-return", "SELL", 123));
 outcomes.push({signalId:"s0",horizonHours:1,netDirectionalReturnPct:2,metricType:"signal_value_not_executable_trade_pnl"});
 outcomes.push({signalId:"missing",horizonHours:4,netDirectionalReturnPct:2,metricType:"signal_value_not_executable_trade_pnl"});
+outcomes.push({signalId:"null-return",horizonHours:4,netDirectionalReturnPct:null,metricType:"signal_value_not_executable_trade_pnl"});
+outcomes.push({signalId:"empty-return",horizonHours:4,netDirectionalReturnPct:"",metricType:"signal_value_not_executable_trade_pnl"});
 const model = H.trainShadowModel(signals, outcomes);
 assert.equal(model.ready, true);
 assert.equal(model.samples, 120, "only matched matured 4h outcomes are trained once per signal");
+assert.equal(model.samples, 120, "null and blank returns must not become zero-return training labels");
 assert.equal(model.positiveSamples + model.negativeSamples, 120);
 const score = H.predictShadow(model, signal("new", "BUY", 121));
 assert.equal(score.status, "shadow-only");
@@ -57,6 +61,10 @@ for (let n = 0; n < 80; n++) {
     metricType:"signal_value_not_executable_trade_pnl"
   });
 }
+evalSignals.push({...signal("eval-null", "BUY", 81), hybridShadow:{status:"shadow-only",scorePct:99}});
+evalSignals.push({...signal("eval-empty", "SELL", 82), hybridShadow:{status:"shadow-only",scorePct:100}});
+evalOutcomes.push({signalId:"eval-null",horizonHours:4,netDirectionalReturnPct:null,metricType:"signal_value_not_executable_trade_pnl"});
+evalOutcomes.push({signalId:"eval-empty",horizonHours:4,netDirectionalReturnPct:"",metricType:"signal_value_not_executable_trade_pnl"});
 const shadowPerformance = H.summarizeShadowPerformance(evalSignals, evalOutcomes);
 assert.equal(shadowPerformance.status, "shadow-evaluation");
 assert.equal(shadowPerformance.samples, 80);
