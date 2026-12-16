@@ -70,7 +70,8 @@ async function run() {
     assert.ok(report.markets.every(item => item.status === "ok"));
     assert.equal(report.githubActions.status, "ok");
     assert.equal(report.paperData.status, "ok");
-    assert.equal(written.length, 1);
+    assert.equal(written.filter(item => item.sql.startsWith("INSERT")).length, 1);
+    assert.equal(written.filter(item => item.sql.startsWith("DELETE")).length, 1);
     const latest = await readLatestMonitor(env);
     assert.equal(latest.overallStatus, "healthy");
     assert.equal(latest.markets.length, 6);
@@ -88,7 +89,8 @@ async function run() {
     let scheduledTask;
     await worker.scheduled({ scheduledTime: now }, env, { waitUntil(task) { scheduledTask = task; } });
     await scheduledTask;
-    assert.equal(written.length, 2, "Cron handler persists a fresh monitoring run");
+    assert.equal(written.filter(item => item.sql.startsWith("INSERT")).length, 2, "Cron handler persists a fresh monitoring run");
+    assert.equal(written.filter(item => item.sql.startsWith("DELETE")).length, 2, "Cron handler enforces bounded history retention");
   } finally {
     global.fetch = originalFetch;
   }
