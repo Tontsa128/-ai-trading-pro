@@ -13,6 +13,12 @@ assert.ok(f.zones.some(z=>z.type==="BULLISH_FVG"&&z.low===102&&z.high===104),
  "three-candle bullish imbalance is identified from the first and third candles");
 assert.ok(f.zones.some(z=>z.state==="PARTIALLY_FILLED"||z.state==="FILLED"),
  "later candle overlap updates FVG mitigation state");
+const asOfBeforeFuture=L.analyzeAt(bullishGap,3,{minGapPct:0});
+assert.equal(asOfBeforeFuture.state,"OK");
+assert.equal(asOfBeforeFuture.asOfIndex,3);
+assert.ok(asOfBeforeFuture.fvgs.some(z=>z.type==="BULLISH_FVG"&&z.state==="OPEN"),"future candle must not mark an FVG filled in an earlier point-in-time snapshot");
+const asOfAfterFuture=L.analyzeAt(bullishGap,4,{minGapPct:0});
+assert.ok(asOfAfterFuture.fvgs.some(z=>z.type==="BULLISH_FVG"&&z.state==="PARTIALLY_FILLED"),"later closed candle may update the FVG state");
 const bearishGap=[
  b(110,111,108,109,0),b(109,110,106,107,1),b(105,106,102,103,2),
  b(104,105,103,104,3)
