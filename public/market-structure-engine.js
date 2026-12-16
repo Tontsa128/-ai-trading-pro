@@ -37,7 +37,7 @@
   var clean=bars.filter(validBar);
   if(clean.length!==bars.length)return {state:"INVALID_DATA",trend:"UNKNOWN",pivots:{highs:[],lows:[]},events:[],levels:[]};
   var pivots=collectPivots(clean,left,right), highs=pivots.highs,lows=pivots.lows;
-  var last=clean[clean.length-1],events=[],trend="UNKNOWN";
+  var last=clean[clean.length-1],previous=clean[clean.length-2],events=[],trend="UNKNOWN";
   if(highs.length>=2&&lows.length>=2){
    var h1=highs[highs.length-2],h2=highs[highs.length-1],l1=lows[lows.length-2],l2=lows[lows.length-1];
    if(h2.price>h1.price&&l2.price>l1.price)trend="BULLISH";
@@ -46,11 +46,11 @@
   }
   var latestHigh=highs[highs.length-1]||null,latestLow=lows[lows.length-1]||null;
   var priorTrend=trend;
-  if(latestHigh&&last.close>latestHigh.price){
+  if(latestHigh&&previous.close<=latestHigh.price&&last.close>latestHigh.price){
    var direction=trend==="BEARISH"?"BULLISH":"BULLISH";
    events.push({type:trend==="BEARISH"?"CHOCH":"BOS",direction:direction,level:latestHigh.price,close:last.close,pivotIndex:latestHigh.index,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Sulkeutunut hinta ylitti viimeisimmän vahvistetun swing-huipun."});
    trend="BULLISH";
-  }else if(latestLow&&last.close<latestLow.price){
+  }else if(latestLow&&previous.close>=latestLow.price&&last.close<latestLow.price){
    var down=trend==="BULLISH"?"BEARISH":"BEARISH";
    events.push({type:trend==="BULLISH"?"CHOCH":"BOS",direction:down,level:latestLow.price,close:last.close,pivotIndex:latestLow.index,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Sulkeutunut hinta alitti viimeisimmän vahvistetun swing-pohjan."});
    trend="BEARISH";
