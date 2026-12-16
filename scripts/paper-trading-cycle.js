@@ -3,6 +3,7 @@
 global.window = global;
 require("../public/trading-engine.js");
 const E = global.TradingEngine;
+const { normalizeMarketSnapshot } = require("./market-snapshot.js");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -73,22 +74,14 @@ async function getBars(symbol, interval, limit) {
 }
 
 async function getMarket(symbol) {
+  const requestStartedAtMs = Date.now();
   const [ticker, book] = await Promise.all([
     getJson("/api/v3/ticker/24hr?symbol=" + symbol),
     getJson("/api/v3/ticker/bookTicker?symbol=" + symbol)
   ]);
-  const market = {
-    price: Number(ticker.lastPrice), closeTime: Number(ticker.closeTime),
-    change24hPct: Number(ticker.priceChangePercent),
-    bid: Number(book.bidPrice), ask: Number(book.askPrice)
-  };
-  if (![market.price, market.closeTime, market.bid, market.ask, market.change24hPct].every(Number.isFinite) ||
-      market.price <= 0 || market.bid <= 0 || market.ask < market.bid ||
-      market.closeTime > Date.now() + 5000) {
-    throw new Error("Invalid Binance ticker or bid/ask quote.");
-  }
-  market.quoteAgeMs = Math.max(0, Date.now() - market.closeTime);
-  market.fresh = market.quoteAgeMs <= FRESH_QUOTE_MS;
+  const receivedAtMs = Date.now();
+  const market = normalizeMarketSnapshot(ticker, book, requestStartedAtMs, receivedAtMs);
+  market.quoteAgeMs = market.quoteObservationAgeMs;
   return market;
 }
 
@@ -285,8 +278,11 @@ async function run() {
       rows.push({
         symbol, price: market.price, bid: market.bid, ask: market.ask,
         change24hPct: market.change24hPct, spreadPct: signal.spreadPct,
-        marketObservedAtUtc: new Date(market.closeTime).toISOString(),
+        marketObservedAtUtc: new Date(market.quoteObservedAtMs).toISOString(),
+        lastTradeTimeUtc: new Date(market.lastTradeTime).toISOString(),
         marketAgeMs: market.quoteAgeMs, marketFresh: market.fresh,
+        quoteSnapshotLatencyMs: market.quoteSnapshotLatencyMs,
+        quoteFreshnessBasis: market.quoteFreshnessBasis,
         timeframe: "1h", confirmations: ["4h", "1d"],
         lastClosedCandleAt: new Date(candle.closeTime).toISOString(),
         candleAgeMs, candleFresh, newClosedCandles: newBars.length,
