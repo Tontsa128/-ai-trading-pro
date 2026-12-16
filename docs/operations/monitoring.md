@@ -39,12 +39,12 @@ The D1 database and initial schema have been provisioned in the Cloudflare accou
 
 Freshness gates:
 - REST quote snapshot: at most 30 seconds old at collection time.
-- Last trade timestamp in the 24-hour ticker: at most 60 seconds old.
+- Last trade timestamp from Binance public `/api/v3/trades?limit=1`: at most 60 seconds old. The 24-hour ticker `closeTime` is not used as a last-trade timestamp because it represents the rolling-window end.
 - Latest closed 1h candle: at most 2 hours old.
 - Last successful paper cycle: at most 3 hours old.
 - Forward evaluation report: at most 2 hours old.
 
-The 24-hour ticker's `closeTime` is treated only as last-trade metadata, not as the book ticker's event timestamp. Quote freshness is measured from the local time at which the REST response was received. The monitor does not claim that REST bookTicker exposes an exchange-side event timestamp.
+The latest trade timestamp is read from the separate public `/api/v3/trades?limit=1` response. The 24-hour ticker's `closeTime` is not a last-trade timestamp and is deliberately ignored for trade-age validation. Quote freshness is measured from the local time at which the REST response was received. The monitor does not claim that REST bookTicker exposes an exchange-side event timestamp.
 
 ## Cost and plan limits
 
