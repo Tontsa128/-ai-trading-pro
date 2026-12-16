@@ -27,4 +27,10 @@ assert.equal(staleWithoutEvidence.state,"BLOCKED","stale data is blocked even wh
 assert.ok(staleWithoutEvidence.gates.includes("STALE_DATA"));
 const invalid=H.analyze({evidence:[{direction:"BULLISH",strength:2,reliability:1,weight:1}]});
 assert.equal(invalid.state,"INVALID_EVIDENCE");
+const missingRisk=H.analyze({evidence:bullish,baseDirection:"BUY",risk:{dataFresh:true,riskAllowed:true}});
+assert.equal(missingRisk.state,"BLOCKED","missing spread and timeframe data must fail closed");
+assert.ok(missingRisk.gates.includes("SPREAD_UNKNOWN")&&missingRisk.gates.includes("TIMEFRAME_ALIGNMENT_UNKNOWN"));
+const alignedButMissingFreshness=H.analyze({evidence:bullish,risk:{riskAllowed:true,spreadPct:.05,maxSpreadPct:.15,timeframeAligned:true}});
+assert.equal(alignedButMissingFreshness.state,"BLOCKED","unknown freshness must block hybrid output");
+assert.ok(alignedButMissingFreshness.gates.includes("DATA_FRESHNESS_UNKNOWN"));
 console.log("Hybrid decision engine tests passed.");
