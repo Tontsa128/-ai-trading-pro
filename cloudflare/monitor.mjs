@@ -55,7 +55,7 @@ function parseClosedCandle(rows, nowMs) {
     low: Number(row[3]), close: Number(row[4]), volume: Number(row[5]), closeTime: Number(row[6])
   };
   if (![candle.openTime,candle.open,candle.high,candle.low,candle.close,candle.volume,candle.closeTime].every(Number.isFinite) ||
-      candle.open <= 0 || candle.high <= 0 || candle.low <= 0 || candle.close <= 0 || candle.volume < 0 ||
+      candle.openTime <= 0 || candle.open <= 0 || candle.high <= 0 || candle.low <= 0 || candle.close <= 0 || candle.volume < 0 ||
       candle.high < Math.max(candle.open,candle.close,candle.low) ||
       candle.low > Math.min(candle.open,candle.close,candle.high) ||
       candle.closeTime > nowMs) {
@@ -167,7 +167,7 @@ async function checkPaperData(fetchImpl, nowMs) {
       lastSuccessfulCycleAtUtc: paperTime || null, ageMs: Number.isFinite(paperAgeMs) ? paperAgeMs : null,
       cycles: Array.isArray(paper.cycles) ? paper.cycles.length : null,
       openPositions: paper.positions ? Object.keys(paper.positions).length : null,
-      completedTrades: Array.isArray(paper.trades) ? paper.trades.filter(x => x && x.side === "PAPER_SELL").length : null
+      completedTrades: Array.isArray(paper.trades) ? paper.trades.length : null
     },
     forward: forwardResult.error ? { status: "unavailable", error: forwardResult.error } : {
       status: forwardFresh ? "fresh" : "stale",
