@@ -41,6 +41,11 @@ assert.equal(ob.state,"OK");
 assert.equal(ob.zones.length,1,"confirmed bullish structure break creates one candidate order block");
 assert.equal(ob.zones[0].type,"BULLISH_ORDER_BLOCK");
 assert.ok(ob.zones[0].low<=ob.zones[0].high);
+const touchedOnBreak=[...obBars.slice(0,-1),b(107,109,103,108,9)];
+const mitigatedOnCurrent=L.detectOrderBlocks(touchedOnBreak,fakeStructure,{lookback:8});
+assert.equal(mitigatedOnCurrent.zones[0].state,"MITIGATED","the current closed break candle must count when it revisits the candidate order block");
+assert.equal(mitigatedOnCurrent.zones[0].mitigationIndex,touchedOnBreak.length-1);
+assert.equal(mitigatedOnCurrent.zones[0].mitigationTime,touchedOnBreak.at(-1).closeTime);
 const invalidated=L.detectOrderBlocks([...obBars.slice(0,-1),b(107,108,95,96,9)],fakeStructure,{lookback:8});
 assert.equal(invalidated.zones.length,0,"a close through the order block invalidates it");
 assert.equal(L.detectOrderBlocks(obBars,null).state,"STRUCTURE_UNAVAILABLE",
