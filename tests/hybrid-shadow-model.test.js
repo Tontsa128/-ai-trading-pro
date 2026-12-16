@@ -40,6 +40,10 @@ const insufficient = H.trainShadowModel(signals.slice(0, 30), outcomes.slice(0, 
 assert.equal(insufficient.ready, false);
 assert.equal(H.predictShadow(insufficient, signal("new2", "SELL", 1)).scorePct, null);
 assert.equal(H.featureVector({...signal("bad", "BUY", 1), spreadPct:NaN}), null);
+assert.equal(H.featureVector({...signal("null-spread", "BUY", 1), spreadPct:null}), null);
+assert.equal(H.featureVector({...signal("empty-checklist", "BUY", 1), checklistPassPct:""}), null);
+assert.equal(H.featureVector({...signal("null-rsi", "BUY", 1), indicators:{...signal("base", "BUY", 1).indicators, rsi:null}}), null);
+assert.equal(H.featureVector({...signal("undefined-adx", "BUY", 1), indicators:{...signal("base2", "BUY", 1).indicators, adx:undefined}}), null);
 assert.equal(H.featureVector({...signal("wait", "WAIT", 1)}), null);
 
 const evalSignals = [], evalOutcomes = [];
