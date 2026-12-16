@@ -387,7 +387,7 @@ class JavaScriptDecisionParityTests(unittest.TestCase):
                     "adx": bar["adx"], "pdi": bar["pdi"], "mdi": bar["mdi"],
                     "volumeRatio": bar["volume_ratio"],
                 },
-                "checks": {"bias": "bull"}, "longCore": True, "shortCore": False,
+                "checks": {"bias": "bull", "bull": [], "bear": []}, "longCore": True, "shortCore": False,
                 "overextended": False, "highVolatility": False, "support": 90.0,
                 "resistance": 112.0, "high": {"length": 300},
             }
