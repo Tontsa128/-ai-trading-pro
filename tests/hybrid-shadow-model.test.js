@@ -63,8 +63,10 @@ for (let n = 0; n < 80; n++) {
 }
 evalSignals.push({...signal("eval-null", "BUY", 81), hybridShadow:{status:"shadow-only",scorePct:99}});
 evalSignals.push({...signal("eval-empty", "SELL", 82), hybridShadow:{status:"shadow-only",scorePct:100}});
+evalSignals.push({...signal("eval-null-score", "BUY", 83), hybridShadow:{status:"shadow-only",scorePct:null}});
 evalOutcomes.push({signalId:"eval-null",horizonHours:4,netDirectionalReturnPct:null,metricType:"signal_value_not_executable_trade_pnl"});
 evalOutcomes.push({signalId:"eval-empty",horizonHours:4,netDirectionalReturnPct:"",metricType:"signal_value_not_executable_trade_pnl"});
+evalOutcomes.push({signalId:"eval-null-score",horizonHours:4,netDirectionalReturnPct:0.5,metricType:"signal_value_not_executable_trade_pnl"});
 const shadowPerformance = H.summarizeShadowPerformance(evalSignals, evalOutcomes);
 assert.equal(shadowPerformance.status, "shadow-evaluation");
 assert.equal(shadowPerformance.samples, 80);
