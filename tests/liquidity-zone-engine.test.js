@@ -47,6 +47,10 @@ assert.equal(mitigatedOnCurrent.zones[0].state,"MITIGATED","the current closed b
 assert.equal(mitigatedOnCurrent.zones[0].mitigationIndex,touchedOnBreak.length-1);
 assert.equal(mitigatedOnCurrent.zones[0].mitigationTime,touchedOnBreak.at(-1).closeTime);
 const historicalBreak={state:"OK",events:[{type:"BOS",direction:"BULLISH",level:104,confirmedAtIndex:8}]};
+const preBreakTouch=[...obBars.slice(0,4),b(105,106,100,105,4),...obBars.slice(4)];
+const notMitigatedBeforeBreak=L.detectOrderBlocks(preBreakTouch,historicalBreak,{lookback:8});
+assert.equal(notMitigatedBeforeBreak.zones[0].state,"UNTESTED",
+ "a touch before the BOS confirmation cannot count as mitigation of an unconfirmed order block");
 const afterBreak=[...obBars,b(109,111,108,110,9)];
 const persisted=L.detectOrderBlocks(afterBreak,historicalBreak,{lookback:8});
 assert.equal(persisted.zones[0].createdIndex,3,"the order block is anchored to the last opposite candle before the original break, not the latest candle");
