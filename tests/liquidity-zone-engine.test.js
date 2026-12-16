@@ -46,6 +46,17 @@ const mitigatedOnCurrent=L.detectOrderBlocks(touchedOnBreak,fakeStructure,{lookb
 assert.equal(mitigatedOnCurrent.zones[0].state,"MITIGATED","the current closed break candle must count when it revisits the candidate order block");
 assert.equal(mitigatedOnCurrent.zones[0].mitigationIndex,touchedOnBreak.length-1);
 assert.equal(mitigatedOnCurrent.zones[0].mitigationTime,touchedOnBreak.at(-1).closeTime);
+const historicalBreak={state:"OK",events:[{type:"BOS",direction:"BULLISH",level:104,confirmedAtIndex:8}]};
+const afterBreak=[...obBars,b(109,111,108,110,9)];
+const persisted=L.detectOrderBlocks(afterBreak,historicalBreak,{lookback:8});
+assert.equal(persisted.zones[0].createdIndex,3,"the order block is anchored to the last opposite candle before the original break, not the latest candle");
+assert.equal(persisted.zones[0].state,"UNTESTED","an unmitigated block remains visible after later candles");
+const laterMitigation=[...obBars,b(109,111,103,110,9)];
+assert.equal(L.detectOrderBlocks(laterMitigation,historicalBreak,{lookback:8}).zones[0].state,"MITIGATED","a later candle can mitigate the persistent block");
+const laterInvalidation=[...obBars,b(109,111,95,96,9),b(96,100,95,99,10)];
+const invalidatedLater=L.detectOrderBlocks(laterInvalidation,historicalBreak,{lookback:8});
+assert.equal(invalidatedLater.zones.length,0,"an invalidated block cannot revive when a later candle recovers");
+assert.equal(invalidatedLater.reason,"INVALIDATED");
 const invalidated=L.detectOrderBlocks([...obBars.slice(0,-1),b(107,108,95,96,9)],fakeStructure,{lookback:8});
 assert.equal(invalidated.zones.length,0,"a close through the order block invalidates it");
 assert.equal(L.detectOrderBlocks(obBars,null).state,"STRUCTURE_UNAVAILABLE",
