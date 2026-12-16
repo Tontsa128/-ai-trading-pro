@@ -210,6 +210,16 @@ class ConservativeSignalGateTests(unittest.TestCase):
         )
         self.assertEqual(decision, "WAIT")
 
+    def test_round_trip_cost_reward_multiple_blocks_expensive_entry(self):
+        low_atr = dict(self.bull, atr=0.01, atr_pct=0.01)
+        decision, reasons = evaluate_signal_gates(
+            low_atr, {"4h": "NOUSU", "1d": "NOUSU"},
+            0.15, 110.0, 1000.0, 300, 109.0, 111.0,
+            fee_pct=0.10, slippage_pct=0.05, min_reward_cost_multiple=1.5,
+        )
+        self.assertEqual(decision, "WAIT")
+        self.assertTrue(any("round-trip trading costs" in reason for reason in reasons))
+
     def test_stale_or_future_binance_trade_blocks_signal(self):
         for age in (30_001, -1, np.nan):
             decision, _ = evaluate_signal_gates(
