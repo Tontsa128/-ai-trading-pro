@@ -53,26 +53,29 @@
    }
    return -1;
   }
-  var bullishBreakIndex=firstConfirmedBreak(latestHigh,"BULLISH");
-  var bearishBreakIndex=firstConfirmedBreak(latestLow,"BEARISH");
+  var breakCandidates=[];
+  highs.forEach(function(pivot){
+   var index=firstConfirmedBreak(pivot,"BULLISH");
+   if(index>=0)breakCandidates.push({pivot:pivot,index:index,direction:"BULLISH"});
+  });
+  lows.forEach(function(pivot){
+   var index=firstConfirmedBreak(pivot,"BEARISH");
+   if(index>=0)breakCandidates.push({pivot:pivot,index:index,direction:"BEARISH"});
+  });
+  breakCandidates.sort(function(a,b){return a.index-b.index||a.pivot.confirmedAt-b.pivot.confirmedAt;});
+  var latestBreak=breakCandidates.length?breakCandidates[breakCandidates.length-1]:null;
   var breakEvent=null;
-  if(bullishBreakIndex>=0&&(bearishBreakIndex<0||bullishBreakIndex>=bearishBreakIndex)){
-   var bullishBreakBar=clean[bullishBreakIndex];
-   breakEvent={type:priorTrend==="BEARISH"?"CHOCH":"BOS",direction:"BULLISH",level:latestHigh.price,
-    close:bullishBreakBar.close,pivotIndex:latestHigh.index,pivotConfirmedAtIndex:latestHigh.confirmedAt,
-    confirmedAtIndex:bullishBreakIndex,confirmedAtTime:Number.isFinite(bullishBreakBar.closeTime)?bullishBreakBar.closeTime:null,
-    current:bullishBreakIndex===clean.length-1,
-    description:"Sulkeutunut hinta ylitti vahvistetun swing-huipun ensimmäisen kerran vahvistuksen jälkeen."};
-  }else if(bearishBreakIndex>=0){
-   var bearishBreakBar=clean[bearishBreakIndex];
-   breakEvent={type:priorTrend==="BULLISH"?"CHOCH":"BOS",direction:"BEARISH",level:latestLow.price,
-    close:bearishBreakBar.close,pivotIndex:latestLow.index,pivotConfirmedAtIndex:latestLow.confirmedAt,
-    confirmedAtIndex:bearishBreakIndex,confirmedAtTime:Number.isFinite(bearishBreakBar.closeTime)?bearishBreakBar.closeTime:null,
-    current:bearishBreakIndex===clean.length-1,
-    description:"Sulkeutunut hinta alitti vahvistetun swing-pohjan ensimmäisen kerran vahvistuksen jälkeen."};
+  if(latestBreak){
+   var breakBar=clean[latestBreak.index],bullish=latestBreak.direction==="BULLISH";
+   breakEvent={type:bullish?(priorTrend==="BEARISH"?"CHOCH":"BOS"):(priorTrend==="BULLISH"?"CHOCH":"BOS"),
+    direction:latestBreak.direction,level:latestBreak.pivot.price,close:breakBar.close,
+    pivotIndex:latestBreak.pivot.index,pivotConfirmedAtIndex:latestBreak.pivot.confirmedAt,
+    confirmedAtIndex:latestBreak.index,confirmedAtTime:Number.isFinite(breakBar.closeTime)?breakBar.closeTime:null,
+    current:latestBreak.index===clean.length-1,
+    description:bullish?"Sulkeutunut hinta ylitti vahvistetun swing-huipun ensimmäisen kerran vahvistuksen jälkeen.":"Sulkeutunut hinta alitti vahvistetun swing-pohjan ensimmäisen kerran vahvistuksen jälkeen."};
+   events.push(breakEvent);trend=breakEvent.direction;
   }
-  if(breakEvent){events.push(breakEvent);trend=breakEvent.direction;}
-  else if(latestHigh&&last.high>latestHigh.price&&last.close<latestHigh.price){
+  if(latestHigh&&last.high>latestHigh.price&&last.close<latestHigh.price){
    events.push({type:"BEARISH_SWEEP",direction:"BEARISH",level:latestHigh.price,close:last.close,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Hinta kävi swing-huipun yläpuolella mutta sulkeutui takaisin sen alle."});
   }else if(latestLow&&last.low<latestLow.price&&last.close>latestLow.price){
    events.push({type:"BULLISH_SWEEP",direction:"BULLISH",level:latestLow.price,close:last.close,confirmedAtIndex:clean.length-1,confirmedAtTime:Number.isFinite(last.closeTime)?last.closeTime:null,description:"Hinta kävi swing-pohjan alapuolella mutta sulkeutui takaisin sen yläpuolelle."});
