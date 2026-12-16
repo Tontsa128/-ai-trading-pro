@@ -1,0 +1,16 @@
+name: Hosted runner diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostics/gha-runner-probe
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 2
+    steps:
+      - name: Confirm GitHub-hosted runner assignment
+        run: echo "runner-assigned"
