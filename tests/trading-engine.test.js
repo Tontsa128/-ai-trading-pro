@@ -220,6 +220,12 @@ assert.equal(E.resolveLongExit(
 
 assert.ok(Math.abs(E.estimatePerSideFriction(0.10, 0.05, 0.10) - 0.002) < 1e-12,
   "risk/backtest friction must include fee, slippage and half of the estimated spread per side");
+assert.ok(!Number.isFinite(E.estimatePerSideFriction(0.10, 0.05, null)),
+  "missing spread must not be interpreted as zero trading cost");
+assert.ok(Math.abs(E.estimatePerSideFriction(null, "", 0.10) - 0.002) < 1e-12,
+  "missing fee/slippage inputs must fall back to documented conservative defaults");
+assert.equal(E.estimatePerSideFriction(0, 0, 0), 0,
+  "explicit numeric zero costs remain valid when intentionally supplied");
 assert.ok(Math.abs(E.estimateRoundTripFriction(0.10, 0.05, 0.10) - 0.004) < 1e-12,
   "round-trip cost must equal 0.40% when 0.10% fee and 0.05% slippage apply per side plus 0.10% full spread");
 assert.ok(Number.isFinite(signal.roundTripCostPerUnit) && Number.isFinite(signal.rewardCostRatio),
