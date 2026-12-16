@@ -55,31 +55,39 @@
  }
  function detectOrderBlocks(bars,structure,options){
   options=options||{};
-  if(!validSeries(bars))return {state:"INVALID_DATA",zones:[]};
+  if(!validSeries(bars))return {state:validationState(bars),zones:[]};
   if(!structure||structure.state!=="OK")return {state:"STRUCTURE_UNAVAILABLE",zones:[]};
   var lookback=Number.isInteger(options.lookback)?Math.max(1,Math.min(20,options.lookback)):8;
-  var lastIndex=bars.length-1,last=bars[lastIndex],events=structure.events||[];
+  var lastIndex=bars.length-1,events=structure.events||[];
   var breaks=events.filter(function(e){return e.type==="BOS"||e.type==="CHOCH";});
   if(!breaks.length)return {state:"OK",zones:[],reason:"NO_CONFIRMED_BREAK"};
   var event=breaks[breaks.length-1],bull=event.direction==="BULLISH";
+  var breakIndex=Number.isInteger(event.confirmedAtIndex)?event.confirmedAtIndex:lastIndex;
+  if(breakIndex<1||breakIndex>lastIndex)return {state:"OK",zones:[],reason:"INVALID_BREAK_INDEX"};
   var found=-1;
-  for(var i=lastIndex-1;i>=Math.max(0,lastIndex-lookback);i--){
+  for(var i=breakIndex-1;i>=Math.max(0,breakIndex-lookback);i--){
    var candle=bars[i];
    var opposite=bull?candle.close<candle.open:candle.close>candle.open;
    if(opposite){found=i;break;}
   }
   if(found<0)return {state:"OK",zones:[],reason:"NO_OPPOSITE_CANDLE"};
-  var ob=bars[found],invalid=bull?last.close<ob.low:last.close>ob.high;
-  var mitigated=false,mitigationIndex=null,mitigationTime=null;
+  var ob=bars[found],invalidIndex=null,invalidTime=null,mitigationIndex=null,mitigationTime=null;
   for(var j=found+1;j<=lastIndex;j++){
-   if(bars[j].low<=ob.high&&bars[j].high>=ob.low){mitigated=true;mitigationIndex=j;mitigationTime=Number.isFinite(bars[j].closeTime)?bars[j].closeTime:null;break;}
+   var invalid=bull?bars[j].close<ob.low:bars[j].close>ob.high;
+   if(invalid){invalidIndex=j;invalidTime=Number.isFinite(bars[j].closeTime)?bars[j].closeTime:null;break;}
+   if(mitigationIndex===null&&bars[j].low<=ob.high&&bars[j].high>=ob.low){
+    mitigationIndex=j;mitigationTime=Number.isFinite(bars[j].closeTime)?bars[j].closeTime:null;
+   }
   }
+  var isInvalid=invalidIndex!==null;
   var zone={type:bull?"BULLISH_ORDER_BLOCK":"BEARISH_ORDER_BLOCK",direction:bull?"BULLISH":"BEARISH",
    low:ob.low,high:ob.high,midpoint:(ob.low+ob.high)/2,createdIndex:found,
-   createdAt:Number.isFinite(ob.closeTime)?ob.closeTime:null,breakType:event.type,
-   breakLevel:event.level,state:invalid?"INVALIDATED":mitigated?"MITIGATED":"UNTESTED",
-   mitigationIndex:mitigationIndex,mitigationTime:mitigationTime};
-  return {state:"OK",zones:invalid?[]:[zone],reason:invalid?"INVALIDATED":null};
+   createdAt:Number.isFinite(ob.closeTime)?ob.closeTime:null,breakType:event.type,breakLevel:event.level,
+   breakIndex:breakIndex,breakTime:Number.isFinite(bars[breakIndex].closeTime)?bars[breakIndex].closeTime:null,
+   state:isInvalid?"INVALIDATED":mitigationIndex!==null?"MITIGATED":"UNTESTED",
+   mitigationIndex:mitigationIndex,mitigationTime:mitigationTime,
+   invalidationIndex:invalidIndex,invalidationTime:invalidTime};
+  return {state:"OK",zones:isInvalid?[]:[zone],reason:isInvalid?"INVALIDATED":null};
  }
  function analyze(bars,structure,options){
   options=options||{};
