@@ -293,8 +293,10 @@
   }
 
   function resolveLongExit(bar, stop, target) {
-    if (!bar || ![bar.open, bar.high, bar.low, stop, target].every(Number.isFinite) ||
-        bar.high < bar.low || !(stop > 0) || !(target > stop)) return null;
+    if (!bar || ![bar.open, bar.high, bar.low, bar.close, stop, target].every(Number.isFinite) ||
+        bar.low <= 0 || bar.open <= 0 || bar.close <= 0 || bar.high < bar.low ||
+        bar.open < bar.low || bar.open > bar.high || bar.close < bar.low || bar.close > bar.high ||
+        !(stop > 0) || !(target > stop)) return null;
     // A stop-market order can gap through its trigger; do not pretend it fills at stop.
     if (bar.open < stop) return {price: bar.open, cause: "Stop-loss gap"};
     // If both barriers are touched within one OHLC bar, the stop wins even if the candle opened above target.
