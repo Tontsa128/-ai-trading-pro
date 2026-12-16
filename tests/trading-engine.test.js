@@ -49,6 +49,20 @@ const parsed = E.parseKlines([
 ], now);
 assert.equal(parsed.length, 1, "unfinished candles are excluded");
 assert.equal(parsed[0].close, 101);
+const malformedKlines = [
+  candle(300, 900, 102, 104, 101, 103, 10),
+  [400, "103", "105", "102", "104", null, 800],
+  [500, "104", "106", "103", "105", "", 900],
+  [600, "105", "107", "104", "106", "12", null],
+  [null, "105", "107", "104", "106", "12", 1000],
+  [700, "106", "108", "105", "107", "0", 1100]
+];
+const strictParsed = E.parseKlines(malformedKlines, 50000);
+assert.equal(strictParsed.length, 2, "malformed/missing OHLCV fields and close timestamps are rejected; real zero volume remains valid");
+assert.equal(strictParsed[0].close, 103, "valid candle remains unchanged");
+assert.equal(strictParsed[1].volume, 0, "a real numeric zero is not confused with missing volume");
+assert.equal(E.parseKlines([candle(0, 0, 100, 101, 99, 100, 0)], 0).length, 0,
+  "an explicit zero clock is honored instead of replaced with Date.now");
 
 function makeBars(length, breakAfter) {
   const bars = [];
