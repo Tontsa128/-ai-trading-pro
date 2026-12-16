@@ -363,5 +363,57 @@ class JavaScriptIndicatorParityTests(unittest.TestCase):
                     )
 
 
+class JavaScriptDecisionParityTests(unittest.TestCase):
+    def test_python_and_javascript_share_buy_and_wait_gate_decisions(self):
+        bar = {
+            "close": 110.0, "ema9": 109.0, "ema21": 108.0, "ema50": 105.0,
+            "ema200": 100.0, "rsi": 60.0, "macd_hist": 0.4, "atr": 2.0,
+            "atr_pct": 1.8, "adx": 25.0, "pdi": 30.0, "mdi": 15.0,
+            "volume_ratio": 0.8,
+        }
+        higher = {"4h": "NOUSU", "1d": "NOUSU"}
+        for spread, expected in ((0.08, "BUY"), (0.16, "WAIT")):
+            bid = 110.0 * (1 - spread / 200)
+            ask = 110.0 * (1 + spread / 200)
+            market = {
+                "bid": bid, "ask": ask, "price": 110.0,
+                "closeTime": int(pd.Timestamp.now(tz="UTC").timestamp() * 1000),
+            }
+            main = {
+                "bar": {
+                    "close": bar["close"], "ema9": bar["ema9"], "ema21": bar["ema21"],
+                    "ema50": bar["ema50"], "ema200": bar["ema200"], "rsi": bar["rsi"],
+                    "macdHist": bar["macd_hist"], "atr": bar["atr"], "atrPct": bar["atr_pct"],
+                    "adx": bar["adx"], "pdi": bar["pdi"], "mdi": bar["mdi"],
+                    "volumeRatio": bar["volume_ratio"],
+                },
+                "checks": {"bias": "bull"}, "longCore": True, "shortCore": False,
+                "overextended": False, "highVolatility": False, "support": 90.0,
+                "resistance": 112.0, "high": {"length": 300},
+            }
+            js_input = {
+                "bars": [],
+                "gateFixture": {
+                    "main": main,
+                    "higher": [{"checks": {"bias": "bull"}}, {"checks": {"bias": "bull"}}],
+                    "market": market,
+                    "options": {"feePct": 0.10, "slippagePct": 0.05, "minRewardCostMultiple": 1.5},
+                },
+            }
+            process = subprocess.run(
+                ["node", str(Path(__file__).resolve().parents[1] / "tests" / "engine-parity-probe.js")],
+                input=json.dumps(js_input), text=True, capture_output=True,
+                cwd=Path(__file__).resolve().parents[1], check=False,
+            )
+            self.assertEqual(process.returncode, 0, process.stderr)
+            javascript = json.loads(process.stdout)["decision"]
+            python, _ = evaluate_signal_gates(
+                bar, higher, spread, 110.0, 1000.0, 300, 90.0, 112.0,
+                fee_pct=0.10, slippage_pct=0.05, min_reward_cost_multiple=1.5,
+            )
+            self.assertEqual(javascript, expected)
+            self.assertEqual(python, expected)
+
+
 if __name__ == "__main__":
     unittest.main()
