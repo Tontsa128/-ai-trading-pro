@@ -46,6 +46,8 @@ const pending = E.analyze(pendingBars, 1).find(x => x.id === "DOJI");
 assert.equal(pending, undefined, "non-doji does not create a false pattern");
 const currentPattern = E.analyze(doji, 1).find(x => x.id === "DOJI");
 assert.equal(currentPattern.state, "PENDING", "latest closed candle is not confirmed using future/unclosed data");
+const unfinishedNext=E.analyze([...doji,{...bar(100,104,99,103.5,2),closed:false}],1).find(x=>x.id==="DOJI");
+assert.equal(unfinishedNext.state,"PENDING","an unfinished next candle cannot confirm a pattern");
 
 const confirmedBars = [bar(100, 101, 99, 100, 0), bar(100, 102, 98, 100.02, 1), bar(100, 104, 99, 103.5, 2)];
 const confirmed = E.analyze(confirmedBars, 1).find(x => x.id === "DOJI");
