@@ -212,6 +212,10 @@ async function runMonitor(env, scheduledTime = Date.now(), fetchImpl = fetch) {
   await env.MONITOR_DB.prepare(
     "INSERT INTO monitor_runs (checked_at, overall_status, payload_json) VALUES (?, ?, ?)"
   ).bind(report.checkedAtUtc, overallStatus, JSON.stringify(report)).run();
+  // Keep a bounded history so the Free D1 database cannot grow indefinitely.
+  await env.MONITOR_DB.prepare(
+    "DELETE FROM monitor_runs WHERE checked_at < datetime(?, '-180 days')"
+  ).bind(report.checkedAtUtc).run();
   return report;
 }
 
