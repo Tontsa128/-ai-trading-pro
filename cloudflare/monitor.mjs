@@ -183,7 +183,7 @@ async function checkPaperData(fetchImpl, nowMs) {
 
 async function runMonitor(env, scheduledTime = Date.now(), fetchImpl = fetch) {
   if (!env || !env.MONITOR_DB) throw new Error("MONITOR_DB binding is missing");
-  const nowMs = Number.isFinite(scheduledTime) ? scheduledTime : Date.now();
+  const scheduledAtMs = Number.isFinite(scheduledTime) ? scheduledTime : Date.now();
   const [markets, vercel, githubActions, paperData] = await Promise.all([
     Promise.all(SYMBOLS.map(symbol => checkSymbol(symbol, Date.now(), fetchImpl))),
     checkVercelApi(fetchImpl),
@@ -198,7 +198,8 @@ async function runMonitor(env, scheduledTime = Date.now(), fetchImpl = fetch) {
       ? "degraded" : "healthy";
   const report = {
     schema: 1,
-    checkedAtUtc: new Date(nowMs).toISOString(),
+    checkedAtUtc: new Date().toISOString(),
+    scheduledForUtc: new Date(scheduledAtMs).toISOString(),
     overallStatus,
     source: "Binance public Spot REST, Vercel public market API, GitHub public Actions API and paper-data branch",
     markets, vercel, githubActions, paperData,
