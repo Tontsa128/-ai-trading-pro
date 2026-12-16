@@ -68,7 +68,7 @@ No OpenAI API call is included. Continuous AI-generated commentary would require
 
 - GitHub Actions jobs fail before runner assignment, even with a minimal `ubuntu-24.04` probe. This is an account/repository runner-dispatch issue, not an observed test assertion failure.
 - The latest stored paper state and forward report are from 2026-12-06. The monitor should therefore report stale paper/forward data until the scheduled collection workflows run successfully again.
-- The full Node.js and Python suites passed in the Vercel build for the earlier PR #58 application commit `a0ac3268abf05b4f9e8cb3aea211382eb530e6dd7`. The new monitor module and its tests have been added after that validated commit; their test result is pending because Vercel's daily deployment API limit has been reached and GitHub Actions cannot allocate a runner.
+- The full Node.js and Python suites passed in the Vercel build for the earlier PR #58 application commit `a0ac3268abf05c9dc908194120377f137b1bb6f4`. The new monitor module and its tests have been added after that validated commit; their test result is pending because Vercel's daily deployment API limit has been reached and GitHub Actions cannot allocate a runner.
 
 ## Safety guarantees
 
