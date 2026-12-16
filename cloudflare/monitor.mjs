@@ -219,9 +219,10 @@ async function runMonitor(env, scheduledTime = Date.now(), fetchImpl = fetch) {
     "INSERT INTO monitor_runs (checked_at, overall_status, payload_json) VALUES (?, ?, ?)"
   ).bind(report.checkedAtUtc, overallStatus, JSON.stringify(report)).run();
   // Keep a bounded history so the Free D1 database cannot grow indefinitely.
+  const retentionCutoff = new Date(Date.parse(report.checkedAtUtc) - 180 * 24 * 60 * 60 * 1000).toISOString();
   await env.MONITOR_DB.prepare(
-    "DELETE FROM monitor_runs WHERE checked_at < datetime(?, '-180 days')"
-  ).bind(report.checkedAtUtc).run();
+    "DELETE FROM monitor_runs WHERE checked_at < ?"
+  ).bind(retentionCutoff).run();
   return report;
 }
 
