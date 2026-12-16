@@ -31,15 +31,37 @@
     }
     return out;
   }
+  function strictMarketNumber(value) {
+    if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) return NaN;
+    var parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
   function parseKlines(raw, nowMs) {
-    var now = nowMs || Date.now();
+    var now = Number.isFinite(nowMs) ? nowMs : Date.now();
     if (!Array.isArray(raw)) throw new Error("Markkinadata ei ole odotetussa muodossa.");
-    return raw.filter(function (k) { return Array.isArray(k) && Number(k[6]) < now; })
-      .map(function (k) {
-        return { time: Number(k[0]), closeTime: Number(k[6]), open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] };
-      }).filter(function (b) {
-        return [b.time,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 && b.high >= Math.max(b.open,b.close,b.low) && b.low <= Math.min(b.open,b.close,b.high);
-      });
+    return raw.filter(function (k) {
+      if (!Array.isArray(k) || k.length < 7) return false;
+      var openTime = strictMarketNumber(k[0]);
+      var closeTime = strictMarketNumber(k[6]);
+      return Number.isFinite(openTime) && Number.isFinite(closeTime) &&
+        openTime >= 0 && closeTime >= openTime && closeTime < now;
+    }).map(function (k) {
+      return {
+        time: strictMarketNumber(k[0]),
+        open: strictMarketNumber(k[1]),
+        high: strictMarketNumber(k[2]),
+        low: strictMarketNumber(k[3]),
+        close: strictMarketNumber(k[4]),
+        volume: strictMarketNumber(k[5]),
+        closeTime: strictMarketNumber(k[6])
+      };
+    }).filter(function (b) {
+      return [b.time,b.closeTime,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) &&
+        b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 &&
+        b.closeTime >= b.time &&
+        b.high >= Math.max(b.open,b.close,b.low) &&
+        b.low <= Math.min(b.open,b.close,b.high);
+    });
   }
   function enrich(bars) {
     var closes = bars.map(function (b) { return b.close; });
