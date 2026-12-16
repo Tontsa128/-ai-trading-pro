@@ -32,8 +32,8 @@ assert.equal(L.detectFvgs([{open:1,high:2,low:0,close:1}]).state,"INSUFFICIENT_D
  "insufficient history fails closed");
 const obBars=[
  b(100,102,99,101,0),b(101,103,100,102,1),b(102,104,101,103,2),
- b(103,104,99,100,3),b(100,103,99,102,4),b(102,105,101,104,5),
- b(104,106,103,105,6),b(105,108,104,107,7),b(107,109,106,108,8)
+ b(103,104,99,100,3),b(104.5,106,104.2,105,4),b(105,107,104.5,106,5),
+ b(106,108,105,107,6),b(107,109,106,108,7),b(108,110,107,109,8)
 ];
 const fakeStructure={state:"OK",events:[{type:"BOS",direction:"BULLISH",level:104}]};
 const ob=L.detectOrderBlocks(obBars,fakeStructure,{lookback:8});
