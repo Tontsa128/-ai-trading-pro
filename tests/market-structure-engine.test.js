@@ -19,7 +19,10 @@ assert.equal(M.analyze(rising).trend,"BULLISH","higher confirmed highs and highe
 const firstBreak=M.analyze([...rising,b(14,16,13,15.5,14)]);
 assert.ok(firstBreak.events.some(x=>x.type==="BOS"&&x.direction==="BULLISH"),"a newly crossed confirmed swing high emits one bullish BOS");
 const continuedBreak=M.analyze([...rising,b(14,16,13,15.5,14),b(15.5,17,15,16.5,15)]);
-assert.equal(continuedBreak.events.filter(x=>x.type==="BOS"||x.type==="CHOCH").length,0,"a later candle staying beyond the same broken level must not repeat BOS/CHOCH");
+assert.equal(continuedBreak.events.filter(x=>x.type==="BOS"||x.type==="CHOCH").length,1,"the original break remains available as structure context without creating a duplicate event");
+assert.equal(continuedBreak.events.find(x=>x.type==="BOS"||x.type==="CHOCH").confirmedAtIndex,firstBreak.events.find(x=>x.type==="BOS"||x.type==="CHOCH").confirmedAtIndex,"historical break keeps its original confirmation index on later candles");
+const recross=M.analyze([...rising,b(14,16,13,15.5,14),b(15.5,16,14,14.5,15),b(14.5,16.5,14,16,16)]);
+assert.equal(recross.events.filter(x=>x.type==="BOS"||x.type==="CHOCH").length,1,"a recross of an already broken swing level does not create a duplicate BOS/CHOCH");
 const invalid=M.analyze([b(1,2,.5,1,0),b(1,2,.5,1,1),{open:1,high:0,low:2,close:1},b(1,2,.5,1,3),b(1,2,.5,1,4)]);
 assert.equal(invalid.state,"INVALID_DATA","malformed OHLC series fails closed");
 const insufficient=M.analyze([b(1,2,.5,1,0),b(1,2,.5,1,1)]);
