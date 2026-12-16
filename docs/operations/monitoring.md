@@ -38,7 +38,8 @@ The D1 database and initial schema have been provisioned in the Cloudflare accou
 - Individual checks retain their own status and error detail so a single overall label does not hide the cause.
 
 Freshness gates:
-- Quote snapshot: at most 30 seconds old at collection time.
+- REST quote snapshot: at most 30 seconds old at collection time.
+- Last trade timestamp in the 24-hour ticker: at most 60 seconds old.
 - Latest closed 1h candle: at most 2 hours old.
 - Last successful paper cycle: at most 3 hours old.
 - Forward evaluation report: at most 2 hours old.
