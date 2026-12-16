@@ -47,7 +47,7 @@ The 24-hour ticker's `closeTime` is treated only as last-trade metadata, not as 
 
 ## Cost and plan limits
 
-The design uses one D1 database and one 15-minute Cron Trigger. At 96 scheduled runs/day, the monitor performs approximately 96 D1 report writes/day, well below Cloudflare D1 Free's published 100,000 rows-written/day allowance. D1 Free also publishes 5 million rows-read/day and 5 GB total account storage. Cloudflare Workers Free publishes 100,000 requests/day; this schedule is a small fraction of that allowance.
+The design uses one D1 database and one 15-minute Cron Trigger. At 96 scheduled runs/day, the monitor performs approximately 96 D1 inserts/day plus at most about 96 old-row deletions/day once the 180-day retention window is full. This remains well below Cloudflare D1 Free's published 100,000 rows-written/day allowance. D1 Free also publishes 5 million rows-read/day and 5 GB total account storage. Cloudflare Workers Free publishes 100,000 requests/day; this schedule is a small fraction of that allowance.
 
 Cloudflare documents a 10 ms CPU limit per Cron Trigger invocation on Workers Free. The first deployed runs must be observed to confirm that JSON parsing and checks stay under this limit. If they do not, optimize or reduce check frequency; do not silently upgrade the account to a paid plan.
 
