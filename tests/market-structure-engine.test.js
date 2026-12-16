@@ -16,6 +16,10 @@ assert.ok(pivots.highs.every(p=>p.pivotTime===rising[p.index].closeTime),"pivot 
 assert.ok(!pivots.highs.some(p=>p.index===rising.length-1),"latest unconfirmed candles cannot become pivots");
 assert.ok(pivots.highs.length>=2&&pivots.lows.length>=2,"the synthetic series contains enough confirmed swing points");
 assert.equal(M.analyze(rising).trend,"BULLISH","higher confirmed highs and higher confirmed lows define bullish structure");
+const firstBreak=M.analyze([...rising,b(14,16,13,15.5,14)]);
+assert.ok(firstBreak.events.some(x=>x.type==="BOS"&&x.direction==="BULLISH"),"a newly crossed confirmed swing high emits one bullish BOS");
+const continuedBreak=M.analyze([...rising,b(14,16,13,15.5,14),b(15.5,17,15,16.5,15)]);
+assert.equal(continuedBreak.events.filter(x=>x.type==="BOS"||x.type==="CHOCH").length,0,"a later candle staying beyond the same broken level must not repeat BOS/CHOCH");
 const invalid=M.analyze([b(1,2,.5,1,0),b(1,2,.5,1,1),{open:1,high:0,low:2,close:1},b(1,2,.5,1,3),b(1,2,.5,1,4)]);
 assert.equal(invalid.state,"INVALID_DATA","malformed OHLC series fails closed");
 const insufficient=M.analyze([b(1,2,.5,1,0),b(1,2,.5,1,1)]);
