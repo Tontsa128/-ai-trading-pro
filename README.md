@@ -106,3 +106,15 @@ Run adapter regression tests with `npm test`. Tests use injected responses and d
 - Paper reports include gross equity, net liquidation equity, estimated exit costs, mark-to-market drawdown, quote/candle age and last successful collection time. Stale or partial data is explicitly reported; stale quotes cannot create a new paper entry.
 - `scripts/hybrid-shadow-model.js` is an isolated walk-forward research layer. It trains only on matured 4-hour outcomes persisted before the current run, requires at least 80 matched samples and 20 examples in each class, and records an uncalibrated shadow score. It does not change BUY/WAIT/SELL, position sizing, thresholds or risk gates. The score is not a probability of profit.
 - The canonical strategy remains deterministic and rule-based. Shadow performance is evaluated on matured 4-hour outcomes using top-versus-bottom score quartiles; the shadow model must demonstrate stable out-of-sample improvement before any proposal to influence decisions. The dashboard's research panel reads the real forward and paper reports, shows both last-success timestamps and stale status, and displays paper net liquidation equity/drawdown; missing metrics remain unavailable rather than being filled with zeros.
+
+
+## Price Action, Market Structure and Hybrid Research
+
+The dashboard now shows a separate research-only panel alongside the canonical Spot signal:
+
+- `public/price-action-engine.js`: deterministic candle-pattern observations. A directional pattern is labelled confirmed only after a later closed candle confirms it.
+- `public/market-structure-engine.js`: confirmed swing pivots, HH/HL/LH/LL context, BOS/CHoCH candidates and liquidity sweeps. Pivot time and the later confirmation time are stored separately.
+- `public/liquidity-zone-engine.js`: three-candle FVG and candidate Order Block zones. Use `analyzeAt(bars, index)` for point-in-time replay; future candles must not change an earlier zone state.
+- `public/hybrid-decision-engine.js`: weighted evidence summary for research only. Missing freshness, risk permission, spread or higher-timeframe alignment blocks its output.
+
+These modules are displayed as supporting evidence only. They never alter the canonical `TradingEngine.evaluateSignal()` result, thresholds, sizing or paper ledger. The hybrid score is not a calibrated probability or win rate. OHLC-derived Order Blocks are candidate price zones, not proof of institutional order flow. The full Vercel build runs their regression tests together with the existing JavaScript and Python suites.
