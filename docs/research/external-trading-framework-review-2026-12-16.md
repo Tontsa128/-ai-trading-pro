@@ -30,7 +30,7 @@ GitHubin API:n tarkastus 16.12.2026:
 - Repositorio ei ole arkistoitu.
 - Viimeisin main-haaran push: 12.12.2026.
 - Repositoriossa ei ole määritelty GitHub-lisenssiä (`license: null`). Tämä on korjattava ennen ulkopuolisen koodin kopioimista tai projektin uudelleenjakelua.
-- Avoimia PR:iä oli 17. Erityisesti PR #58 on keskeinen ja liittyy suoraan tämän tutkimuksen suosituksiin.
+- Avoimien PR:ien määrä vaihtelee. PR #58 on tämän tutkimuksen suositusten keskeinen toteutushaara.
 
 ### PR #58 – tärkein rinnakkainen työ
 
@@ -269,7 +269,7 @@ Tämä dokumentti on tekninen tutkimus- ja toteutussuunnitelma. Se ei ole väite
 
 ## 9. Jatkoauditointi 16.12.2026 – PR #58:n konkreettiset korjaukset
 
-PR #58:n lähdekoodin jatkotarkastuksessa löytyi kolme toteutustason ongelmaa, joihin tehtiin korjaukset suoraan PR:n kehityshaaraan `feat/canonical-hybrid-shadow-engine`. Muutokset eivät ole `main)-haarassa eivätkä tuotannossa.
+PR #58:n lähdekoodin jatkotarkastuksessa löytyi kolme toteutustason ongelmaa, joihin tehtiin korjaukset suoraan PR:n kehityshaaraan `feat/canonical-hybrid-shadow-engine`. Muutokset eivät ole `main`-haarassa eivätkä tuotannossa.
 
 1. **Binance REST -bookTickerin aikaleima.** Aiempi toteutus käytti 24h tickerin `closeTime)-arvoa ikään kuin se olisi bid/ask-bookTickerin tapahtuma-aika. REST bookTicker ei palauta omaa tapahtuma-aikaleimaa. Uusi `scripts/market-snapshot.js` erottaa viimeisimmän kaupan ajan, paikallisen snapshotin vastaanottoajan ja pyyntöviiveen. Tuoreus ilmaistaan nimenomaisesti paikallisen REST-vastaanoton perusteella; tämä ei väitä tuntevansa pörssin sisäistä book-update-aikaa. Paper- ja forward-putket käyttävät samaa normalisointia.
 2. **Puuttuvien ML-piirteiden käsittely.** `Number(null)` ja `Number("")` tuottavat nollan. Shadow-mallin numeerinen parseri hylkää nyt null-, undefined- ja tyhjät merkkijonot ennen muunnosta. Lisättiin regressiotestit.
