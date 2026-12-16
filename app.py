@@ -887,7 +887,8 @@ def ai_engine(df):
         "volume_ratio": float(live.VOLUME_RATIO),
     }
     decision, gate_reasons = evaluate_signal_gates(
-        last_bar, details, quote["spread_pct"], quote["price"], quote["age_ms"], len(closed), prior_support, prior_resistance
+        last_bar, details, quote["spread_pct"], quote["price"], quote["age_ms"], len(closed), prior_support, prior_resistance,
+        fee_pct=fee_pct, slippage_pct=slippage_pct,
     )
     if no_trade:
         decision = "WAIT"
