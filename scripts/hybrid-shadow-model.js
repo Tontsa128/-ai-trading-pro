@@ -51,16 +51,17 @@ function trainShadowModel(signals, outcomes, options = {}) {
   const byId = new Map((Array.isArray(signals) ? signals : []).map(s => [s.signalId, s]));
   const seen = new Set(), rows = [];
   for (const outcome of Array.isArray(outcomes) ? outcomes : []) {
+    const netReturn = outcome ? finite(outcome.netDirectionalReturnPct) : null;
     if (!outcome || outcome.horizonHours !== 4 ||
         outcome.metricType !== "signal_value_not_executable_trade_pnl" ||
-        !Number.isFinite(Number(outcome.netDirectionalReturnPct)) ||
-        seen.has(outcome.signalId)) continue;
+        netReturn === null || typeof outcome.signalId !== "string" ||
+        !outcome.signalId.trim() || seen.has(outcome.signalId)) continue;
     const signal = byId.get(outcome.signalId);
     if (!signal) continue;
     const x = featureVector(signal);
     if (!x) continue;
     seen.add(outcome.signalId);
-    rows.push({ x, y: Number(outcome.netDirectionalReturnPct) > 0 ? 1 : 0,
+    rows.push({ x, y: netReturn > 0 ? 1 : 0,
       maturedAt: outcome.futureCloseTimeUtc || null });
   }
   const positives = rows.filter(r => r.y === 1).length;
@@ -121,16 +122,17 @@ function summarizeShadowPerformance(signals, outcomes) {
   const byId = new Map((Array.isArray(signals) ? signals : []).map(signal => [signal.signalId, signal]));
   const rows = [];
   for (const outcome of Array.isArray(outcomes) ? outcomes : []) {
+    const netReturn = outcome ? finite(outcome.netDirectionalReturnPct) : null;
     if (!outcome || outcome.horizonHours !== 4 ||
         outcome.metricType !== "signal_value_not_executable_trade_pnl" ||
-        !Number.isFinite(Number(outcome.netDirectionalReturnPct))) continue;
+        netReturn === null || typeof outcome.signalId !== "string" ||
+        !outcome.signalId.trim()) continue;
     const signal = byId.get(outcome.signalId);
     const score = Number(signal && signal.hybridShadow && signal.hybridShadow.scorePct);
     if (!signal || !["BUY", "SELL"].includes(signal.signalDirection) ||
         !signal.hybridShadow || signal.hybridShadow.status !== "shadow-only" ||
         !Number.isFinite(score)) continue;
-    rows.push({ score, positive: Number(outcome.netDirectionalReturnPct) > 0,
-      netReturnPct: Number(outcome.netDirectionalReturnPct) });
+    rows.push({ score, positive: netReturn > 0, netReturnPct: netReturn });
   }
   rows.sort((a, b) => a.score - b.score);
   const quartileSize = Math.floor(rows.length / 4);
