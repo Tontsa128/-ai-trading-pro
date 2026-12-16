@@ -14,7 +14,7 @@ while ((match = re.exec(html)) !== null) {
 assert.ok(scripts.length > 0, "expected at least one inline script");
 assert.ok(
   ['price-action-engine.js', 'market-structure-engine.js', 'liquidity-zone-engine.js', 'hybrid-decision-engine.js']
-    .every(file => html.includes('src="./' + file + '"')),
+    .every(file => html.includes('src="/' + file + '"')),
   "dashboard must load the deterministic price-action, market-structure, liquidity-zone and hybrid research engines"
 );
 assert.ok(
@@ -26,7 +26,7 @@ assert.ok(
   html.includes("function renderResearch(signal,bars,higher)") &&
   html.includes("renderResearch(signal,main,higher)") &&
   html.includes("MarketStructureEngine.analyze(bars)") &&
-  html.includes("LiquidityZoneEngine.analyze(bars,structure)") &&
+  html.includes("LiquidityZoneEngine.analyzeAt(bars,bars.length-1)") &&
   html.includes("HybridDecisionEngine.analyze"),
   "research engines must analyze and render the same closed-candle snapshot without replacing the canonical trading decision"
 );
