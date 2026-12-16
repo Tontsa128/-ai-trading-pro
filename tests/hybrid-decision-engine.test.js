@@ -19,7 +19,7 @@ const blocked=H.analyze({evidence:bullish,baseDirection:"BUY",risk:{dataFresh:fa
 assert.equal(blocked.state,"BLOCKED");
 assert.equal(blocked.researchBias,"WAIT");
 assert.ok(blocked.gates.includes("STALE_DATA")&&blocked.gates.includes("SPREAD_TOO_WIDE"));
-const insufficient=H.analyze({evidence:[{direction:"NEUTRAL",strength:0,reliability:1,weight:1}]});
+const insufficient=H.analyze({evidence:[{direction:"NEUTRAL",strength:0,reliability:1,weight:1}],risk:{dataFresh:true,riskAllowed:true,spreadPct:.05,maxSpreadPct:.15,timeframeAligned:true}});
 assert.equal(insufficient.state,"INSUFFICIENT_EVIDENCE");
 assert.equal(insufficient.strength,"NONE","no evidence is not labelled with an undefined confidence class");
 const staleWithoutEvidence=H.analyze({evidence:[],risk:{dataFresh:false}});
