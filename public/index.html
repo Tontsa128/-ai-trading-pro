@@ -78,6 +78,16 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
   <h3>Tärkeät hintatasot</h3><div id="levels" class="sub">Ei vielä saatavilla.</div>
  </aside>
 </div>
+<section class="panel" style="margin-top:12px">
+ <div class="section-title"><h3 style="margin:0">Hybrid Research — lisäanalyysi</h3><span class="pill">Ei muuta OSTA / ODOTA / MYY -päätöstä</span></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:10px">
+  <div><strong>Price Action</strong><div id="patternState" class="pill">ODOTETAAN DATAA</div><div id="patternResults" class="sub" style="white-space:pre-line">Kynttiläkuvioita ei ole vielä analysoitu.</div></div>
+  <div><strong>Market Structure</strong><div id="structureState" class="pill">ODOTETAAN DATAA</div><div id="structureResults" class="sub" style="white-space:pre-line">Markkinarakennetta ei ole vielä analysoitu.</div></div>
+  <div><strong>FVG / Order Blocks</strong><div id="liquidityState" class="pill">ODOTETAAN DATAA</div><div id="liquidityResults" class="sub" style="white-space:pre-line">Likviditeettialueita ei ole vielä analysoitu.</div></div>
+  <div><strong>Hybrid Research Consensus</strong><div id="hybridState" class="pill">ODOTETAAN DATAA</div><div id="hybridResults" class="sub" style="white-space:pre-line">Hybridianalyysi odottaa vahvistettuja lähteitä.</div></div>
+ </div>
+ <p class="sub" style="font-size:12px;margin-bottom:0">Kuvioiden, rakenteen ja likviditeettialueiden tulokset ovat kuvailevaa tutkimustietoa. Pisteet eivät ole voittotodennäköisyyksiä, eivätkä ne anna itsenäistä kaupankäyntikäskyä.</p>
+</section>
 <div class="grid">
  <section class="panel">
   <div class="section-title"><h3 style="margin:0">Signaalin tarkistuslista</h3><span class="pill">Tekniset ehdot</span></div>
@@ -126,6 +136,10 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
 <script src="./number-format.js"></script>
 <script src="./ai-learning.js"></script>
 <script src="./trading-engine.js"></script>
+<script src="/price-action-engine.js"></script>
+<script src="/market-structure-engine.js"></script>
+<script src="/liquidity-zone-engine.js"></script>
+<script src="/hybrid-decision-engine.js"></script>
 <script>
 (function(){
 "use strict";
@@ -208,6 +222,64 @@ function paintChecklist(sig){
  var dataItems=sig.checklist.filter(function(x){return x.group==="Data OK";}),technicalItems=sig.checklist.filter(function(x){return x.group==="Trendi"||x.group==="Ajoitus";});
  var dataPassed=dataItems.filter(function(x){return x.ok;}).length,technicalPassed=technicalItems.filter(function(x){return x.ok;}).length;
  $("passed").textContent="Data "+dataPassed+"/"+dataItems.length+" · Tekniset "+technicalPassed+"/"+technicalItems.length+" · Yhteensä "+sig.passed+"/"+sig.total;
+}
+function renderResearch(signal,bars,higher){
+ try{
+  var patterns=PriceActionEngine.analyzeRecent(bars,5);
+  var structure=MarketStructureEngine.analyze(bars);
+  var liquidity=LiquidityZoneEngine.analyzeAt(bars,bars.length-1);
+  var evidence=[];
+  function direction(value){return value==="bull"||value==="BULLISH"||value==="bullish"?"BULLISH":value==="bear"||value==="BEARISH"||value==="bearish"?"BEARISH":"NEUTRAL";}
+  function add(source,dir,strength,reliability,weight){evidence.push({source:source,direction:direction(dir),strength:strength,reliability:reliability,weight:weight});}
+  add("Canonical technical trend",signal.main.checks.bias,1,0.85,2);
+  add("Market structure",structure.trend,structure.trend==="UNKNOWN"||structure.trend==="RANGE"?0:1,0.65,1.5);
+  var confirmed=patterns.filter(function(p){return p.state==="CONFIRMED"&&(p.direction==="bullish"||p.direction==="bearish");});
+  if(confirmed.length){
+   var bull=confirmed.filter(function(p){return p.direction==="bullish";}).length;
+   var bear=confirmed.filter(function(p){return p.direction==="bearish";}).length;
+   add("Confirmed price-action patterns",bull>bear?"BULLISH":bear>bull?"BEARISH":"NEUTRAL",Math.min(1,Math.max(bull,bear)/2),0.45,0.8);
+  }else add("Confirmed price-action patterns","NEUTRAL",0,1,0.8);
+  var fvg=liquidity.fvgs&&liquidity.fvgs[0];
+  var ob=liquidity.orderBlocks&&liquidity.orderBlocks[0];
+  if(fvg)add("Latest open FVG",fvg.direction,0.65,0.35,0.6);
+  if(ob)add("Candidate order block",ob.direction,0.65,0.35,0.5);
+  var higherBiases=(higher||[]).slice(1).map(function(x){return x&&x.checks?x.checks.bias:"neutral";});
+  higherBiases.forEach(function(bias,index){add(index===0?"4h confirmation":"1d confirmation",bias,1,0.7,1.25);});
+  var dataItems=signal.checklist.filter(function(x){return x.group==="Data OK";});
+  var freshness=dataItems.find(function(x){return x.name.indexOf("Markkinahinta tuore")===0;});
+  var spreadItem=dataItems.find(function(x){return x.name.indexOf("Osto/myyntihajonta")===0;});
+  var dataFresh=!!freshness&&freshness.ok===true&&!!spreadItem&&spreadItem.ok===true;
+  var riskAllowed=dataItems.length>0&&dataItems.every(function(x){return x.ok===true;});
+  var timeframeAligned=higherBiases.length===2&&higherBiases[0]!=="neutral"&&higherBiases[0]===higherBiases[1];
+  var consensus=HybridDecisionEngine.analyze({evidence:evidence,baseDirection:signal.direction,risk:{
+   dataFresh:dataFresh,riskAllowed:riskAllowed,spreadPct:signal.spreadPct,maxSpreadPct:0.15,timeframeAligned:timeframeAligned
+  }});
+  $("patternState").textContent=patterns.length?patterns.length+" havaintoa":"EI KUVIOITA";
+  $("patternResults").textContent=patterns.length?patterns.slice(0,5).map(function(p){return p.name+" — "+p.state;}).join("\n"):"Ei vahvistettuja kuvioita viimeisissä sulkeutuneissa kynttilöissä.";
+  var eventText=(structure.events||[]).map(function(e){return e.type+" · "+e.description;});
+  $("structureState").textContent=structure.state==="OK"?structure.trend:"DATA EI KELPAA";
+  $("structureResults").textContent=structure.state==="OK"?[
+   "Vahvistettuja swing-huippuja: "+structure.pivots.highs.length,
+   "Vahvistettuja swing-pohjia: "+structure.pivots.lows.length
+  ].concat(eventText).join("\n"):"Rakennetta ei näytetä: "+structure.state;
+  var zoneList=(liquidity.fvgs||[]).slice(0,3).map(function(z){return z.type+" · "+z.state+" · "+fmtPrice(z.low)+"–"+fmtPrice(z.high);})
+   .concat((liquidity.orderBlocks||[]).map(function(z){return z.type+" · "+z.state+" · "+fmtPrice(z.low)+"–"+fmtPrice(z.high);}));
+  $("liquidityState").textContent=liquidity.state==="OK"?"AS OF "+new Date(bars[bars.length-1].closeTime).toLocaleTimeString("fi-FI"):liquidity.state;
+  $("liquidityResults").textContent=zoneList.length?zoneList.join("\n"):"Ei aktiivisia FVG- tai Order Block -alueita.";
+  $("hybridState").textContent=consensus.state==="OK"?consensus.researchBias:consensus.state;
+  $("hybridResults").textContent=[
+   "Tutkimuspainotus: "+consensus.researchBias,
+   "Evidenssilähteitä: "+consensus.evidenceCount,
+   "Ristiriidat: "+consensus.conflicts,
+   "Vertailu pääsignaaliin: "+(consensus.baseDisagreement?"ERI SUUNTA":"ei ristiriitaa / ei vertailukelpoista suuntaa"),
+   "Painotettu suuntapiste: "+(Number.isFinite(consensus.score)?consensus.score:"ei saatavilla"),
+   "Estot: "+(consensus.gates.length?consensus.gates.join(", "):"ei estoa"),
+   "Piste ei ole onnistumistodennäköisyys."
+  ].join("\n");
+ }catch(error){
+  ["patternState","structureState","liquidityState","hybridState"].forEach(function(id){$(id).textContent="ANALYYSI ESTETTY";});
+  ["patternResults","structureResults","liquidityResults","hybridResults"].forEach(function(id){$(id).textContent="Tutkimusanalyysiä ei voida näyttää: "+error.message;});
+ }
 }
 function renderRisk(sig){
  var riskExample=$("riskExampleNote");if(riskExample)riskExample.hidden=sig.direction==="WAIT";
@@ -467,6 +539,7 @@ async function load(){
   if(!Number.isFinite(price)||price<=0)throw new Error("Markkinahinta ei ole kelvollinen.");
   var signal=TradingEngine.evaluateSignal(TradingEngine.analyzeSeries(main),higher,
    {price:price,closeTime:Number(day.closeTime),bid:Number(book.bidPrice),ask:Number(book.askPrice)},opts);
+  renderResearch(signal,main,higher);
   var latest=signal.main.bar;
   $("price").textContent=fmtPrice(price);$("change").textContent=fmt(Number(day.priceChangePercent),2)+"%";
   $("change").className=Number(day.priceChangePercent)>=0?"good":"bad";
