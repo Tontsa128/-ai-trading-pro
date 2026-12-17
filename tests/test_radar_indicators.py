@@ -300,6 +300,16 @@ class StreamlitIntegrationSafetyTests(unittest.TestCase):
         self.assertIn("estimated_loss_usdt", app_source)
         self.assertIn("estimated_gain_usdt", app_source)
 
+    def test_triangle_trendlines_use_fitted_start_and_end_coordinates(self):
+        app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn('"resistance_start": float(high_intercept)', app_source)
+        self.assertIn('"resistance_end": float(high_slope * x[-1] + high_intercept)', app_source)
+        self.assertIn('"support_start": float(low_intercept)', app_source)
+        self.assertIn('"support_end": float(low_slope * x[-1] + low_intercept)', app_source)
+        self.assertIn('fig.add_shape(', app_source)
+        self.assertNotIn('fig.add_hline(y=ai["triangle_lines"]["resistance_line"]', app_source)
+        self.assertNotIn('fig.add_hline(y=ai["triangle_lines"]["support_line"]', app_source)
+
     def test_streamlit_does_not_show_synthetic_confidence_or_short_targets(self):
         app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         self.assertNotIn("confidence", app_source.lower())
