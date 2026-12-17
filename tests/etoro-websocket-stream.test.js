@@ -67,4 +67,7 @@ assert.ok(statuses.some(s => s.state === "RECONNECTING"));
 
 assert.throws(() => createEtoroStream({ WebSocket: FakeSocket, instrumentIds: [0], autoStart: false }), /instrument IDs/);
 assert.throws(() => createEtoroStream({ WebSocket: FakeSocket, instrumentIds: [1], apiKey: "only-one", autoStart: false }), /Both eToro/);
+assert.throws(() => createEtoroStream({ WebSocket: FakeSocket, instrumentIds: [1], baseReconnectDelayMs: NaN, autoStart: false }), /reconnect delay/,
+  "NaN reconnect delay must not become a busy reconnect loop");
+assert.throws(() => createEtoroStream({ WebSocket: FakeSocket, instrumentIds: [1], maxReconnectDelayMs: -1, autoStart: false }), /reconnect delay/);
 console.log("eToro WebSocket transport tests passed: auth, subscribe, data delivery, reconnect, stop and validation.");

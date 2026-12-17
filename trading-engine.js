@@ -38,19 +38,80 @@
     }
     return out;
   }
-  function parseKlines(raw, nowMs) {
+  // Same filtering as parseKlines, but reports how many raw rows were
+  // dropped and why, so callers can log data loss instead of silently
+  // analysing a shorter series. Dropped rows are never repaired or
+  // interpolated; continuity is checked separately (checkCandleContinuity).
+  function parseKlinesWithDiagnostics(raw, nowMs) {
     var now = nowMs || Date.now();
     if (!Array.isArray(raw)) throw new Error("Markkinadata ei ole odotetussa muodossa.");
-    var seen = {};
-    return raw.filter(function (k) { return Array.isArray(k) && Number(k[6]) < now; })
-      .map(function (k) {
+    var dropped = { unfinished: 0, invalid: 0, duplicate: 0, total: 0 };
+    var closed = raw.filter(function (k) {
+      if (!Array.isArray(k)) { dropped.invalid++; return false; }
+      if (!(Number(k[6]) < now)) { dropped.unfinished++; return false; }
+      return true;
+    });
+    var valid = closed.map(function (k) {
         return { time: Number(k[0]), closeTime: Number(k[6]), open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] };
       }).filter(function (b) {
-        return [b.time,b.closeTime,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) && b.closeTime > b.time && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 && b.high >= Math.max(b.open,b.close,b.low) && b.low <= Math.min(b.open,b.close,b.high);
-      }).sort(function (a, b) { return a.time - b.time; })
-      // Duplicate candles (e.g. overlapping paginated fetches) would
-      // double-count one interval in every indicator; keep the first.
-      .filter(function (b) { if (seen[b.time]) return false; seen[b.time] = true; return true; });
+        var ok = [b.time,b.closeTime,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) && b.closeTime > b.time && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 && b.high >= Math.max(b.open,b.close,b.low) && b.low <= Math.min(b.open,b.close,b.high);
+        if (!ok) dropped.invalid++;
+        return ok;
+      }).sort(function (a, b) { return a.time - b.time; });
+    // Duplicate candles (e.g. overlapping paginated fetches) would
+    // double-count one interval in every indicator; keep the first.
+    var seen = {};
+    var bars = valid.filter(function (b) {
+      if (seen[b.time]) { dropped.duplicate++; return false; }
+      seen[b.time] = true; return true;
+    });
+    dropped.total = dropped.unfinished + dropped.invalid + dropped.duplicate;
+    return { bars: bars, dropped: dropped, received: raw.length };
+  }
+  function parseKlines(raw, nowMs) {
+    return parseKlinesWithDiagnostics(raw, nowMs).bars;
+  }
+  // Fail-closed continuity check for a closed-candle series. The expected
+  // interval is taken from the parameter when given, otherwise inferred as
+  // the median positive step. Any missing, overlapping, duplicated or
+  // out-of-order candle makes ok=false; nothing is filled in. Callers that
+  // trade on the series must refuse new entries when ok is false.
+  function checkCandleContinuity(bars, expectedIntervalMs) {
+    var list = Array.isArray(bars) ? bars : [], gaps = [], diffs = [], invalidTimestamps = 0;
+    for (var i = 1; i < list.length; i++) {
+      var prevTime = list[i - 1] && Number(list[i - 1].time), time = list[i] && Number(list[i].time);
+      if (!Number.isFinite(prevTime) || !Number.isFinite(time)) { invalidTimestamps++; continue; }
+      if (time - prevTime > 0) diffs.push(time - prevTime);
+    }
+    var expected = number(expectedIntervalMs);
+    if (!(expected > 0) && diffs.length) {
+      var sorted = diffs.slice().sort(function (a, b) { return a - b; });
+      expected = sorted[Math.floor(sorted.length / 2)];
+    }
+    if (!(expected > 0) || list.length < 2) {
+      return { ok: false, expectedIntervalMs: null, checked: list.length, gaps: gaps,
+        invalidTimestamps: invalidTimestamps,
+        reason: "Kynttiläväliä ei voitu päätellä tai sarja on liian lyhyt jatkuvuustarkistukseen." };
+    }
+    var tolerance = Math.max(1, expected * 0.0001);
+    for (var j = 1; j < list.length; j++) {
+      var from = list[j - 1] && Number(list[j - 1].time), to = list[j] && Number(list[j].time);
+      if (!Number.isFinite(from) || !Number.isFinite(to)) continue;
+      var diff = to - from;
+      if (diff <= 0) {
+        gaps.push({ index: j, type: "duplicate-or-out-of-order", fromTime: from, toTime: to,
+          actualIntervalMs: diff, missingCandles: 0 });
+      } else if (diff > expected + tolerance) {
+        gaps.push({ index: j, type: "gap", fromTime: from, toTime: to,
+          actualIntervalMs: diff, missingCandles: Math.max(1, Math.round(diff / expected) - 1) });
+      } else if (diff < expected - tolerance) {
+        gaps.push({ index: j, type: "overlap", fromTime: from, toTime: to,
+          actualIntervalMs: diff, missingCandles: 0 });
+      }
+    }
+    return { ok: gaps.length === 0 && invalidTimestamps === 0,
+      expectedIntervalMs: expected, checked: list.length, gaps: gaps,
+      invalidTimestamps: invalidTimestamps };
   }
   function enrich(bars) {
     var closes = bars.map(function (b) { return b.close; });
@@ -111,6 +172,21 @@
   }
   function estimateRoundTripFriction(feePct, slippagePct, spreadPct) {
     return 2 * estimatePerSideFriction(feePct, slippagePct, spreadPct);
+  }
+  // Barrier-trade cost math, all inputs in percentage points. A target hit
+  // nets targetPct - roundTripFrictionPct and a stop hit loses
+  // stopPct + roundTripFrictionPct, so the win rate that exactly breaks
+  // even is loss / (win + loss). Returns null when the target does not
+  // clear friction at all (no win rate <= 100% can break even) or the
+  // inputs are invalid. This is arithmetic, not a profitability claim.
+  function breakevenMath(targetPct, stopPct, roundTripFrictionPct) {
+    var target = number(targetPct), stop = number(stopPct), friction = number(roundTripFrictionPct);
+    if (!Number.isFinite(target) || !Number.isFinite(stop) || !Number.isFinite(friction) ||
+        target <= 0 || stop <= 0 || friction < 0) return null;
+    var netWinPct = target - friction, netLossPct = stop + friction;
+    if (netWinPct < 0) return { netWinPct: netWinPct, netLossPct: netLossPct, breakevenWinRatePct: null };
+    return { netWinPct: netWinPct, netLossPct: netLossPct,
+      breakevenWinRatePct: netLossPct / (netWinPct + netLossPct) * 100 };
   }
   function costRewardDetail(x) {
     return "Tavoite 2,5 ATR; arvioitu edestakainen kustannus " + fixedFi(x.roundTripCostPerUnit, 2) + " USDT/kolikko; tuotto/kulu-suhde " + fixedFi(x.rewardCostRatio, 2) + "×; vaaditaan vähintään " + fixedFi(x.minRewardCostMultiple, 2) + "×.";
@@ -239,10 +315,14 @@
     var dataChecks=common.slice(0,5).map(function(x){return {name:x.name,ok:x.ok,group:"Data OK",direction:side,detail:describeCheck(x,b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)};});
     var timingChecks=[{name:"Hinta ei ole liian kaukana EMA 21:stä",ok:!main.overextended,group:"Ajoitus",direction:side,detail:describeCheck({name:"Hinta ei ole liian kaukana EMA 21:stä",ok:!main.overextended},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)},{name:side==="BUY"?"Ostolle tilaa vastukseen vähintään 0,5 ATR":"Myynnille tilaa tukeen vähintään 0,5 ATR",ok:side==="BUY"?longSpace:shortSpace,group:"Ajoitus",direction:side,detail:describeCheck({name:side==="BUY"?"Ostolle tilaa vastukseen":"Myynnille tilaa tukeen",ok:side==="BUY"?longSpace:shortSpace,roundTripCostPerUnit:roundTripCostPerUnit,rewardCostRatio:rewardCostRatio,minRewardCostMultiple:minRewardCostMultiple},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)},{name:"Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa",ok:side==="BUY"?upConfirmed:downConfirmed,group:"Ajoitus",direction:side,detail:describeCheck({name:"Kaksi suurempaa aikaväliä",ok:side==="BUY"?upConfirmed:downConfirmed,higherLabels:opts.higherLabels},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)}];
     var checklist=dataChecks.concat(directional,timingChecks),passes=checklist.filter(function(x){return x.ok;}).length;
+    // Near-miss is an analysis-only label (same definition as the forward
+    // evaluator and historical diagnostics): WAIT, a directional trend bias
+    // and at most two failed checklist gates. It never relaxes a gate.
+    var failedGateCount=checklist.length-passes,nearMiss=direction==="WAIT"&&failedGateCount<=2&&checks.bias!=="neutral",nearMissDirection=nearMiss?(checks.bias==="bull"?"BUY":"SELL"):null,blockingCheckNames=checklist.filter(function(x){return !x.ok;}).map(function(x){return x.name;});
     var capital=Math.max(0,number(opts.capital)||0),riskPct=pctOption(opts.riskPct,0.5,0,1),exposurePct=pctOption(opts.maxExposurePct,25,0,100);
     var riskCash=capital*riskPct/100,entry=Number(market.price),stop=null,target=null,qty=0,notional=0,estLoss=0,estGain=0;
     if(direction!=="WAIT"&&Number.isFinite(entry)&&entry>0&&Number.isFinite(b.atr)&&b.atr>0){var stopDistance=1.5*b.atr,targetDistance=2.5*b.atr;stop=direction==="BUY"?entry-stopDistance:entry+stopDistance;target=direction==="BUY"?entry+targetDistance:entry-targetDistance;if(direction==="BUY"){var costPerUnit=stopDistance+(entry+stop)*spreadFriction;qty=capital>0?Math.min(riskCash/costPerUnit,capital*(exposurePct/100)/(entry*(1+spreadFriction))):0;notional=qty*entry;estLoss=qty*costPerUnit;estGain=qty*(targetDistance-(entry+target)*spreadFriction);}}
-    return {direction:direction,entry:entry,stop:stop,target:target,qty:qty,notional:notional,riskCash:riskCash,estimatedLoss:estLoss,estimatedGain:estGain,spreadPct:spreadPct,priceAgeMs:priceAgeMs,checklist:checklist,passed:passes,total:checklist.length,checks:checks,higher:higher,higherLabels:opts.higherLabels|| (higher.length>=3?["1 h","4 h","1 d"]:["4 h","1 d"]),roundTripCostPerUnit:roundTripCostPerUnit,rewardCostRatio:rewardCostRatio,costRewardOk:costRewardOk,trendBias:checks.bias,higherBias:higher.map(function(x){return x&&x.checks?x.checks.bias:"neutral";}),blockingReasons:checklist.filter(function(x){return !x.ok;}).map(function(x){return describeCheck(x,b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice);}),supportDistanceAtr:supportRoom,resistanceDistanceAtr:resistanceRoom,reason:direction==="BUY"?"Nousuehdot täyttyivät kaikilla suodattimilla. Spot-osto, ei automaattista toimeksiantoa.":direction==="SELL"?"Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.":"ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",params:opts,main:main};
+    return {direction:direction,entry:entry,stop:stop,target:target,qty:qty,notional:notional,riskCash:riskCash,estimatedLoss:estLoss,estimatedGain:estGain,spreadPct:spreadPct,priceAgeMs:priceAgeMs,checklist:checklist,passed:passes,total:checklist.length,failedGateCount:failedGateCount,nearMiss:nearMiss,nearMissDirection:nearMissDirection,blockingCheckNames:blockingCheckNames,checks:checks,higher:higher,higherLabels:opts.higherLabels|| (higher.length>=3?["1 h","4 h","1 d"]:["4 h","1 d"]),roundTripCostPerUnit:roundTripCostPerUnit,rewardCostRatio:rewardCostRatio,costRewardOk:costRewardOk,trendBias:checks.bias,higherBias:higher.map(function(x){return x&&x.checks?x.checks.bias:"neutral";}),blockingReasons:checklist.filter(function(x){return !x.ok;}).map(function(x){return describeCheck(x,b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice);}),supportDistanceAtr:supportRoom,resistanceDistanceAtr:resistanceRoom,reason:direction==="BUY"?"Nousuehdot täyttyivät kaikilla suodattimilla. Spot-osto, ei automaattista toimeksiantoa.":direction==="SELL"?"Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.":"ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",params:opts,main:main};
   }
   function fastReaction(series) {
     function idle(note) {
@@ -320,14 +400,14 @@
 
   function backtest(series,options){
     var opts=Object.assign({},COST_DEFAULTS,options||{}),rawSeries=Array.isArray(series)?series:[],bars=rawSeries.length&&Object.prototype.hasOwnProperty.call(rawSeries[0],"ema200")?rawSeries:enrich(rawSeries),startCapital=Number.isFinite(number(opts.capital))&&number(opts.capital)>0?number(opts.capital):10000,equity=startCapital,peak=equity,maxDd=0,trades=[];
-    var riskPct=pctOption(opts.riskPct,0.5,0,1)/100,exposurePct=pctOption(opts.maxExposurePct,25,0,100)/100,rawHigher=Array.isArray(opts.higherSeries)?opts.higherSeries:[],higherBars=rawHigher.map(function(s){return s&&s.length&&Object.prototype.hasOwnProperty.call(s[0],"ema200")?s:enrich(s||[]);}),assumedSpreadRaw=number(opts.assumedSpreadPct),assumedSpreadPct=Math.max(0,Number.isFinite(assumedSpreadRaw)?assumedSpreadRaw:0.10),friction=estimatePerSideFriction(opts.feePct,opts.slippagePct,assumedSpreadPct),requestedStart=Number(opts.startIndex),startIndex=Number.isInteger(requestedStart)?Math.max(220,Math.min(bars.length-2,requestedStart)):220,inPositionUntil=-1;
+    var riskPct=pctOption(opts.riskPct,0.5,0,1)/100,exposurePct=pctOption(opts.maxExposurePct,25,0,100)/100,rawHigher=Array.isArray(opts.higherSeries)?opts.higherSeries:[],higherBars=rawHigher.map(function(s){return s&&s.length&&Object.prototype.hasOwnProperty.call(s[0],"ema200")?s:enrich(s||[]);}),assumedSpreadRaw=number(opts.assumedSpreadPct),costMultiplierRaw=number(opts.costMultiplier),costMultiplier=Number.isFinite(costMultiplierRaw)&&costMultiplierRaw>=0?Math.min(10,costMultiplierRaw):1,effectiveFeePct=number(opts.feePct)*costMultiplier,effectiveSlippagePct=number(opts.slippagePct)*costMultiplier,assumedSpreadPct=Math.max(0,Number.isFinite(assumedSpreadRaw)?assumedSpreadRaw:0.10)*costMultiplier,friction=estimatePerSideFriction(effectiveFeePct,effectiveSlippagePct,assumedSpreadPct),requestedStart=Number(opts.startIndex),startIndex=Number.isInteger(requestedStart)?Math.max(220,Math.min(bars.length-2,requestedStart)):220,requestedEnd=Number(opts.endIndex),endIndex=Number.isInteger(requestedEnd)?Math.max(startIndex,Math.min(bars.length-2,requestedEnd)):bars.length-2,requestedTimeExit=Number(opts.timeExitBars),timeExitBars=Number.isInteger(requestedTimeExit)&&requestedTimeExit>0?Math.min(1000,requestedTimeExit):30,inPositionUntil=-1;
     function lastIndexAtOrBefore(items,time){
       var lo=0,hi=items.length;
       while(lo<hi){var mid=(lo+hi)>>1;if(items[mid].closeTime<=time)lo=mid+1;else hi=mid;}
       return lo-1;
     }
     var higherIndexes=higherBars.map(function(){return -1;}),higherCache=higherBars.map(function(){return null;});
-    for(var i=startIndex;i<bars.length-2;i++){
+    for(var i=startIndex;i<endIndex;i++){
       if(i<=inPositionUntil)continue;
       var b=bars[i],main;
       try{main=analyzeSeriesAt(bars,i,true);}catch(_){continue;}
@@ -346,7 +426,7 @@
         higher.push(higherCache[h]);
       }
       if(higher.length<2)continue;
-      var halfSpread=b.close*assumedSpreadPct/200,decision=evaluateSignal(main,higher,{price:b.close,closeTime:b.closeTime,bid:b.close-halfSpread,ask:b.close+halfSpread},Object.assign({},opts,{capital:equity,historical:true}));
+      var halfSpread=b.close*assumedSpreadPct/200,decision=evaluateSignal(main,higher,{price:b.close,closeTime:b.closeTime,bid:b.close-halfSpread,ask:b.close+halfSpread},Object.assign({},opts,{capital:equity,historical:true,feePct:effectiveFeePct,slippagePct:effectiveSlippagePct}));
       if(decision.direction!=="BUY")continue;
       var entryBar=bars[i+1],entry=entryBar.open,atr=b.atr;
       if(!Number.isFinite(entry)||!Number.isFinite(atr)||entry<=0||atr<=0)continue;
@@ -357,7 +437,7 @@
       if(!(stop>0))continue;
       var riskPerUnit=(entry-stop)+(entry+stop)*friction,qty=Math.min((equity*riskPct)/riskPerUnit,(equity*exposurePct)/(entry*(1+friction)));
       if(!(qty>0))continue;
-      var exit=entry,exitIndex=i+1,cause="Aikaraja",maxIndex=Math.min(bars.length-1,i+30);
+      var exit=entry,exitIndex=i+1,cause="Aikaraja",maxIndex=Math.min(bars.length-1,i+timeExitBars);
       for(var j=i+1;j<=maxIndex;j++){var bar=bars[j],outcome=resolveLongExit(bar,stop,target);if(outcome){exit=outcome.price;exitIndex=j;cause=outcome.cause;break;}exit=bar.close;exitIndex=j;}
       var gross=(exit-entry)*qty,costs=(entry+exit)*qty*friction,pnl=gross-costs,before=equity;
       equity+=pnl;peak=Math.max(peak,equity);maxDd=Math.max(maxDd,peak>0?(peak-equity)/peak*100:0);
@@ -365,9 +445,9 @@
       inPositionUntil=exitIndex;
     }
     var wins=trades.filter(function(t){return t.win;}),losses=trades.filter(function(t){return !t.win;}),grossWins=wins.reduce(function(a,t){return a+t.pnl;},0),grossLoss=Math.abs(losses.reduce(function(a,t){return a+t.pnl;},0));
-    return {trades:trades,count:trades.length,wins:wins.length,winRate:trades.length?wins.length/trades.length*100:0,startIndex:startIndex,startCapital:startCapital,endEquity:equity,netPnl:equity-startCapital,netPct:(equity/startCapital-1)*100,maxDrawdownPct:maxDd,profitFactor:grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:0),assumedSpreadPct:assumedSpreadPct,roundTripCostPct:estimateRoundTripFriction(opts.feePct,opts.slippagePct,assumedSpreadPct)*100,note:"Suljettujen kynttilöiden long-only spot-koe. Indikaattorit lasketaan historiasta kerran ja päätökset käsitellään aikajärjestyksessä; korkeammat aikavälit rajataan aina päätöshetkeen. Sama kulufunktio veloittaa osto- ja myyntipuolen. Historiallinen tulos ei ennusta tulevaa."};
+    return {trades:trades,count:trades.length,wins:wins.length,winRate:trades.length?wins.length/trades.length*100:0,startIndex:startIndex,startCapital:startCapital,endEquity:equity,netPnl:equity-startCapital,netPct:(equity/startCapital-1)*100,maxDrawdownPct:maxDd,profitFactor:grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:0),assumedSpreadPct:assumedSpreadPct,costMultiplier:costMultiplier,effectiveFeePct:effectiveFeePct,effectiveSlippagePct:effectiveSlippagePct,timeExitBars:timeExitBars,endIndex:endIndex,roundTripCostPct:estimateRoundTripFriction(effectiveFeePct,effectiveSlippagePct,assumedSpreadPct)*100,note:"Suljettujen kynttilöiden long-only spot-koe. Indikaattorit lasketaan historiasta kerran ja päätökset käsitellään aikajärjestyksessä; korkeammat aikavälit rajataan aina päätöshetkeen. Sama kulufunktio veloittaa osto- ja myyntipuolen. Historiallinen tulos ei ennusta tulevaa."};
   }
-  root.TradingEngine={parseKlines:parseKlines,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,defaults:Object.freeze(Object.assign({},COST_DEFAULTS))};
+  root.TradingEngine={parseKlines:parseKlines,parseKlinesWithDiagnostics:parseKlinesWithDiagnostics,checkCandleContinuity:checkCandleContinuity,breakevenMath:breakevenMath,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,defaults:Object.freeze(Object.assign({},COST_DEFAULTS))};
 
   /* Live scalping layer. It deliberately runs independently of the REST refresh loop:
      WebSocket carries trade/bookTicker/kline events, while the chart is rendered locally.

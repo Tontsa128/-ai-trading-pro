@@ -2,7 +2,8 @@
 
 const assert = require("node:assert/strict");
 const {
-  blankState, normalizeState, executeBuy, executeSell, runCycle
+  blankState, normalizeState, executeBuy, executeSell, runCycle, renderMarkdown,
+  HISTORY_LIMIT, MAX_TOTAL_EXPOSURE_PCT
 } = require("../scripts/paper-trading-cycle.js");
 
 global.window = global;
@@ -11,15 +12,15 @@ const Engine = global.TradingEngine;
 
 // Deterministic gentle uptrend in which every real signal gate passes
 // (verified against the canonical engine: all checks pass, direction BUY).
-function rawBars(count, endCloseTime) {
+function rawBars(count, endCloseTime, stepMs = 3600000) {
   const bars = [];
   let prior = 100;
   for (let i = 0; i < count; i++) {
     const close = 100 + i * 0.01 + Math.sin(i / 3) * 0.2;
     const open = prior;
-    const closeTime = endCloseTime - (count - 1 - i) * 3600000;
+    const closeTime = endCloseTime - (count - 1 - i) * stepMs;
     bars.push({
-      time: closeTime - 3599999, closeTime, open,
+      time: closeTime - stepMs + 1, closeTime, open,
       high: Math.max(open, close) + close * 0.0015,
       low: Math.min(open, close) - close * 0.0015,
       close, volume: 100
@@ -36,13 +37,34 @@ function marketFor(bar, nowMs) {
   };
 }
 
+// Same price path at realistic 1h/4h/1d spacing so the continuity gate
+// sees the intervals the live fetcher requests.
+function cycleData(raw, nowMs, spread = 0.0001) {
+  const one = Engine.enrich(raw);
+  const lastBar = one[one.length - 1];
+  return {
+    one,
+    four: Engine.enrich(rawBars(raw.length, lastBar.closeTime, 4 * 3600000)),
+    day: Engine.enrich(rawBars(raw.length, lastBar.closeTime, 24 * 3600000)),
+    market: {
+      price: lastBar.close, bid: lastBar.close * (1 - spread),
+      ask: lastBar.close * (1 + spread), closeTime: nowMs, change: 1
+    }
+  };
+}
+
 (async () => {
   // --- Real-engine paper BUY, then take-profit SELL ---------------------
   const now = Date.now();
   const raw = rawBars(274, now - 60000);
   const one = Engine.enrich(raw);
   const last = one[one.length - 1];
-  const buyData = { one, four: one, day: one, market: marketFor(last, now) };
+  const buyData = {
+    one,
+    four: Engine.enrich(rawBars(274, now - 60000, 4 * 3600000)),
+    day: Engine.enrich(rawBars(274, now - 60000, 24 * 3600000)),
+    market: marketFor(last, now)
+  };
   const bought = await runCycle({
     state: blankState(), symbols: ["BTCUSDT"],
     fetchSymbolData: async () => buyData, nowMs: now
@@ -84,7 +106,9 @@ function marketFor(bar, nowMs) {
   }
   const one2 = Engine.enrich(raw2);
   const sellData = {
-    one: one2, four: one2, day: one2,
+    one: one2,
+    four: Engine.enrich(rawBars(277, last.closeTime + 3 * 3600000, 4 * 3600000)),
+    day: Engine.enrich(rawBars(277, last.closeTime + 3 * 3600000, 24 * 3600000)),
     market: marketFor(one2[one2.length - 1], later)
   };
   const sold = await runCycle({
@@ -156,7 +180,9 @@ function marketFor(bar, nowMs) {
   const staleRaw = rawBars(274, now - 10 * 3600000);
   const staleOne = Engine.enrich(staleRaw);
   const staleData = {
-    one: staleOne, four: staleOne, day: staleOne,
+    one: staleOne,
+    four: Engine.enrich(rawBars(274, now - 10 * 3600000, 4 * 3600000)),
+    day: Engine.enrich(rawBars(274, now - 10 * 3600000, 24 * 3600000)),
     market: marketFor(staleOne[staleOne.length - 1], now)
   };
   const before = blankState();
@@ -185,7 +211,149 @@ function marketFor(bar, nowMs) {
   assert.throws(() => normalizeState({ mode: "live", schema: 1, cash: 1000 }), /Unsafe/,
     "non-paper state is refused");
 
+  // --- Near-miss reporting -------------------------------------------------
+  assert.equal(HISTORY_LIMIT, 500, "all timeframes fetch the same 500-bar history");
+  assert.equal(MAX_TOTAL_EXPOSURE_PCT, 60, "aggregate cap is 3 x 20%");
+  const wideData = cycleData(rawBars(274, now - 60000), now, 0.001);
+  const nearMissCycle = await runCycle({
+    state: blankState(), symbols: ["BTCUSDT", "ETHUSDT"],
+    fetchSymbolData: async () => wideData, nowMs: now
+  });
+  for (const row of nearMissCycle.report.symbols) {
+    assert.equal(row.signal, "WAIT", "wide spread blocks the entry");
+    assert.equal(row.passed, 14);
+    assert.equal(row.total, 15);
+    assert.equal(row.failedGateCount, 1);
+    assert.equal(row.nearMiss, true, "one failed gate with bullish bias is a near-miss");
+    assert.equal(row.nearMissDirection, "BUY");
+    assert.deepEqual(row.blockingCheckNames, ["Osto/myyntihajonta enintään 0,15 %"]);
+  }
+  assert.equal(nearMissCycle.report.nearMissSummary.nearMissCount, 2);
+  assert.deepEqual(nearMissCycle.report.nearMissSummary.nearMissSymbols,
+    ["BTCUSDT", "ETHUSDT"]);
+  assert.deepEqual(nearMissCycle.report.nearMissSummary.mostCommonBlockingConditions,
+    [{ name: "Osto/myyntihajonta enintään 0,15 %", count: 2,
+       symbols: ["BTCUSDT", "ETHUSDT"] }],
+    "cycle summary ranks the most common blocking condition");
+  assert.equal(nearMissCycle.state.cycles.at(-1).nearMisses, 2);
+  const nearMissMd = renderMarkdown(nearMissCycle.report, nearMissCycle.state);
+  assert.match(nearMissMd, /14\/15/, "markdown shows gates passed per symbol");
+  assert.match(nearMissMd, /Near-miss analysis/);
+  assert.match(nearMissMd, /Osto\/myyntihajonta enintään 0,15 %: 2/);
+
+  // --- Candle gap fails closed for entries --------------------------------
+  const gappedRaw = rawBars(274, now - 60000);
+  gappedRaw.splice(270, 1);
+  const gapCycle = await runCycle({
+    state: blankState(), symbols: ["BTCUSDT"],
+    fetchSymbolData: async () => cycleData(gappedRaw, now), nowMs: now
+  });
+  assert.equal(gapCycle.report.symbols[0].rawSignal, "BUY",
+    "fixture would buy without the gap");
+  assert.equal(gapCycle.report.symbols[0].signal, "WAIT",
+    "a gap in the analysis window forces WAIT");
+  assert.equal(gapCycle.report.symbols[0].action, "BLOCKED");
+  assert.deepEqual(Object.keys(gapCycle.state.positions), [],
+    "no position is opened across a candle gap");
+  assert.equal(gapCycle.report.symbols[0].dataQuality.entryBlocked, true);
+  assert.equal(gapCycle.report.symbols[0].dataQuality.timeframes["1h"].gaps[0].missingCandles, 1);
+  assert.equal(gapCycle.report.symbols[0].nearMiss, false,
+    "gap-blocked symbols are not near-misses");
+  assert.match(renderMarkdown(gapCycle.report, gapCycle.state), /Data gaps \(fail closed\)/);
+
+  // A gap older than the trailing 220-bar gate window is reported but does
+  // not block: the trailing window alone is a complete analysis history.
+  const oldGapRaw = rawBars(500, now - 60000);
+  oldGapRaw.splice(10, 1);
+  const oldGapCycle = await runCycle({
+    state: blankState(), symbols: ["BTCUSDT"],
+    fetchSymbolData: async () => cycleData(oldGapRaw, now), nowMs: now
+  });
+  assert.equal(oldGapCycle.report.symbols[0].dataQuality.entryBlocked, false);
+  assert.equal(oldGapCycle.report.symbols[0]
+    .dataQuality.timeframes["1h"].gapsOutsideGateWindow, 1);
+  assert.equal(oldGapCycle.report.symbols[0].action, "PAPER_BUY");
+
+  // --- Aggregate exposure cap ----------------------------------------------
+  const cappedState = blankState();
+  cappedState.cash = 400;
+  cappedState.positions = {
+    ETHUSDT: { qty: 3, entry: 100, costBasis: 300, stop: 90, target: 120,
+      lastPrice: 100, entryTime: new Date(now).toISOString() },
+    SOLUSDT: { qty: 3, entry: 100, costBasis: 300, stop: 90, target: 120,
+      lastPrice: 100, entryTime: new Date(now).toISOString() }
+  };
+  const capped = await runCycle({
+    state: cappedState, symbols: ["BTCUSDT"],
+    fetchSymbolData: async () => buyData, nowMs: now
+  });
+  assert.equal(capped.report.symbols[0].signal, "BUY");
+  assert.equal(capped.report.symbols[0].action, "BLOCKED",
+    "60% already invested blocks a third entry");
+  assert.match(capped.report.symbols[0].reason, /Aggregate exposure cap/);
+  assert.equal(capped.state.positions.BTCUSDT, undefined);
+  assert.equal(capped.report.portfolio.maxTotalExposurePct, 60);
+  assert.ok(Math.abs(capped.report.portfolio.totalExposurePct - 60) < 1e-9);
+  assert.ok(Number.isFinite(capped.report.portfolio.drawdownPct),
+    "drawdown is reported every cycle (no kill-switch limit is configured)");
+
+  const downsizedState = blankState();
+  downsizedState.cash = 500;
+  downsizedState.positions = {
+    ETHUSDT: { qty: 2.5, entry: 100, costBasis: 250, stop: 90, target: 120,
+      lastPrice: 100, entryTime: new Date(now).toISOString() },
+    SOLUSDT: { qty: 2.5, entry: 100, costBasis: 250, stop: 90, target: 120,
+      lastPrice: 100, entryTime: new Date(now).toISOString() }
+  };
+  const downsized = await runCycle({
+    state: downsizedState, symbols: ["BTCUSDT"],
+    fetchSymbolData: async () => buyData, nowMs: now
+  });
+  assert.equal(downsized.report.symbols[0].action, "PAPER_BUY");
+  assert.ok(downsized.state.positions.BTCUSDT.costBasis <= 100 + 1e-9,
+    "entry is downsized to the remaining aggregate budget, cost was " +
+    downsized.state.positions.BTCUSDT.costBasis);
+  assert.match(downsized.report.symbols[0].reason, /aggregate exposure limit/);
+
+  // --- Entry-containing candle must not trigger an exit --------------------
+  const entryRaw = raw.slice();
+  const entryBar = {
+    time: last.closeTime + 1, closeTime: last.closeTime + 3600000,
+    open: last.close, high: last.close + 0.02,
+    low: position.stop - 1, close: last.close, volume: 100
+  };
+  const calmBar = {
+    time: entryBar.closeTime + 1, closeTime: entryBar.closeTime + 3600000,
+    open: last.close, high: last.close + 0.02, low: last.close - 0.02,
+    close: last.close, volume: 100
+  };
+  entryRaw.push(entryBar, calmBar);
+  const heldCycle = await runCycle({
+    state: bought.state, symbols: ["BTCUSDT"],
+    fetchSymbolData: async () => cycleData(entryRaw, calmBar.closeTime + 60000),
+    nowMs: calmBar.closeTime + 60000
+  });
+  assert.ok(heldCycle.state.positions.BTCUSDT,
+    "pre-entry low inside the entry candle does not stop out the position");
+  assert.equal(heldCycle.report.closedTrades.length, 0);
+  const stopRaw = entryRaw.concat([{
+    time: calmBar.closeTime + 1, closeTime: calmBar.closeTime + 3600000,
+    open: last.close, high: last.close + 0.02,
+    low: position.stop - 0.1, close: position.stop + 0.05, volume: 100
+  }]);
+  const stoppedCycle = await runCycle({
+    state: heldCycle.state, symbols: ["BTCUSDT"],
+    fetchSymbolData: async () =>
+      cycleData(stopRaw, calmBar.closeTime + 3600000 + 60000),
+    nowMs: calmBar.closeTime + 3600000 + 60000
+  });
+  assert.equal(stoppedCycle.report.symbols[0].action, "PAPER_SELL",
+    "a later candle breaching the stop still exits");
+  assert.equal(stoppedCycle.report.closedTrades[0].reason, "Stop-loss");
+
   console.log("Paper trading cycle tests passed: real-engine BUY, take-profit SELL, " +
     "cash/position accounting, duplicate guard, insufficient funds, " +
-    "sell-without-position, stale/API failure and corrupt-state guards.");
+    "sell-without-position, stale/API failure, corrupt-state guards, " +
+    "near-miss summary, gap fail-closed, aggregate exposure cap and " +
+    "entry-candle exit handling.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

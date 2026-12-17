@@ -1,9 +1,22 @@
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from radar_indicators import add_indicators, rsi, signal_context_is_valid, validate_ohlcv
+from radar_indicators import (
+    LEARNING_MAX_ADJUSTMENT,
+    add_indicators,
+    anchored_vwap,
+    atomic_write_json,
+    learning_adjustment,
+    rsi,
+    signal_context_is_valid,
+    validate_ohlcv,
+)
 
 
 def sample_ohlcv(rows=80):
@@ -57,6 +70,57 @@ class CausalIndicatorTests(unittest.TestCase):
         source = sample_ohlcv(30)
         source["Volume"] = 0
         self.assertTrue(add_indicators(source)["VWAP"].isna().all())
+
+    def test_vwap_anchors_to_calendar_day_not_fetch_window(self):
+        # Day 1 trades around 100, day 2 around 200. The first day-2 VWAP
+        # must be that candle's own typical price; the old window-cumulative
+        # VWAP would have dragged it toward day 1 depending on fetch length.
+        index = pd.DatetimeIndex([
+            "2026-01-01 22:00", "2026-01-01 23:00",
+            "2026-01-02 00:00", "2026-01-02 01:00",
+        ], tz="Europe/Helsinki")
+        frame = pd.DataFrame(
+            {
+                "Open": [100.0, 100.0, 200.0, 210.0],
+                "High": [101.0, 101.0, 201.0, 211.0],
+                "Low": [99.0, 99.0, 199.0, 209.0],
+                "Close": [100.0, 100.0, 200.0, 210.0],
+                "Volume": [10.0, 10.0, 10.0, 30.0],
+            },
+            index=index,
+        )
+        vwap = anchored_vwap(frame)
+        self.assertAlmostEqual(vwap.iloc[0], 100.0)
+        self.assertAlmostEqual(vwap.iloc[2], 200.0, msg="VWAP must reset at midnight")
+        # (200*10 + 210*30) / 40 within day 2 only.
+        self.assertAlmostEqual(vwap.iloc[3], 207.5)
+        # Fetching extra earlier days must not change day-2 values.
+        earlier = frame.iloc[:2].copy()
+        earlier.index = earlier.index - pd.Timedelta(days=1)
+        extended = pd.concat([earlier, frame])
+        pd.testing.assert_series_equal(
+            anchored_vwap(extended).iloc[2:], vwap, check_names=False
+        )
+
+    def test_vwap_zero_volume_day_is_nan_not_forward_filled(self):
+        index = pd.DatetimeIndex(
+            ["2026-01-01 23:00", "2026-01-02 00:00", "2026-01-02 01:00"],
+            tz="Europe/Helsinki",
+        )
+        frame = pd.DataFrame(
+            {
+                "Open": [100.0, 200.0, 200.0],
+                "High": [101.0, 201.0, 201.0],
+                "Low": [99.0, 199.0, 199.0],
+                "Close": [100.0, 200.0, 200.0],
+                "Volume": [10.0, 0.0, 5.0],
+            },
+            index=index,
+        )
+        vwap = anchored_vwap(frame)
+        self.assertTrue(np.isnan(vwap.iloc[1]),
+                        "new day with no volume yet must not reuse yesterday's VWAP")
+        self.assertAlmostEqual(vwap.iloc[2], 200.0)
 
     def test_warmup_is_the_only_expected_rolling_gap(self):
         result = add_indicators(sample_ohlcv())
@@ -123,6 +187,69 @@ class CausalIndicatorTests(unittest.TestCase):
         self.assertFalse(signal_context_is_valid("NOUSU", {"1h": "NOUSU", "4h": "NOUSU"}))
         invalid = {**complete, "4h": "?"}
         self.assertFalse(signal_context_is_valid("NOUSU", invalid))
+
+
+class AtomicWriteJsonTests(unittest.TestCase):
+    def test_write_overwrite_and_no_temp_leftovers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nested" / "learning.json"
+            atomic_write_json(path, [{"result": "win"}])
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
+                             [{"result": "win"}])
+            atomic_write_json(path, [{"result": "loss"}, {"result": "win"}])
+            self.assertEqual(len(json.loads(path.read_text(encoding="utf-8"))), 2)
+            leftovers = [p for p in Path(directory).rglob("*") if p.suffix == ".tmp"]
+            self.assertEqual(leftovers, [], "temp file must be replaced, not left behind")
+
+    def test_failed_write_leaves_original_intact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "learning.json"
+            atomic_write_json(path, [{"result": "win"}])
+            original = path.read_text(encoding="utf-8")
+            with self.assertRaises(TypeError):
+                atomic_write_json(path, [{"bad": object()}])
+            self.assertEqual(path.read_text(encoding="utf-8"), original,
+                             "a failed write must not truncate the previous history")
+            self.assertEqual(os.listdir(directory), ["learning.json"])
+
+
+class LearningAdjustmentTests(unittest.TestCase):
+    SIGNATURE = {"bias": "NOUSU", "structure": "HH/HL",
+                 "triangle": "ei", "direction": "OSTA"}
+
+    def history(self, result, count, direction="OSTA"):
+        return [{"result": result,
+                 "features": {**self.SIGNATURE, "direction": direction}}
+                for _ in range(count)]
+
+    def test_adjustment_is_hard_capped(self):
+        adjustment, matches = learning_adjustment(
+            self.history("win", 100), self.SIGNATURE)
+        self.assertEqual(adjustment, LEARNING_MAX_ADJUSTMENT)
+        self.assertEqual(matches, 100)
+        adjustment, _ = learning_adjustment(
+            self.history("loss", 100), self.SIGNATURE)
+        self.assertEqual(adjustment, -LEARNING_MAX_ADJUSTMENT)
+
+    def test_sell_wins_push_score_down_not_up(self):
+        signature = {**self.SIGNATURE, "direction": "MYY"}
+        adjustment, matches = learning_adjustment(
+            self.history("win", 3, direction="MYY"), signature)
+        self.assertEqual((adjustment, matches), (-6, 3))
+
+    def test_opposite_direction_and_dissimilar_history_ignored(self):
+        history = self.history("win", 5, direction="MYY")
+        history += [{"result": "win", "features": {
+            "bias": "LASKU", "structure": "LL/LH",
+            "triangle": "kyllä", "direction": "OSTA"}}]
+        history += ["not-a-dict", {"result": "win", "features": "nope"}]
+        adjustment, matches = learning_adjustment(history, self.SIGNATURE)
+        self.assertEqual((adjustment, matches), (0, 0))
+
+    def test_no_direction_no_adjustment(self):
+        signature = {**self.SIGNATURE, "direction": "ODOTA"}
+        self.assertEqual(
+            learning_adjustment(self.history("win", 5), signature), (0, 0))
 
 
 if __name__ == "__main__":

@@ -1,14 +1,27 @@
 /* Rahasampo live market layer: Binance Spot public market data. No exchange orders. */
+/*
+ * Dashboard ownership contract (single owner per element):
+ * this live layer owns the signal, metrics, checklist, levels, risk plan,
+ * chart and status line. The inline script in public/index.html owns only
+ * the historical backtest; when this flag is set it must not write the
+ * live-owned elements (it stays as a fallback if this file fails to load).
+ */
 (function () {
   "use strict";
+  window.__rahasampoLiveOwner = true;
+  if (document.documentElement) document.documentElement.setAttribute("data-dashboard-owner", "live");
 
   var state = {
     ws: null, wsTimer: null, symbol: "BTCUSDT", interval: "5m", higherIntervals: ["1h", "4h", "1d"],
     bars: [], chartBars: [], chartLive: null, live: null, bid: null, ask: null, tradePrice: null,
     lastTradeAt: 0, lastBookAt: 0, lastScores: {}, trades: 0, reconnects: 0, wsEndpoint: 0,
     tradeSource: "NONE", bookSource: "NONE", chartSource: "REST", lastRestCandleAt: 0, decision: null, decisionError: "Odotetaan ensimmäistä täyttä markkina-analyysiä.",
-    restFallbackBusy: false, restError: null, tickerChange: null, startedAt: Date.now()
+    restFallbackBusy: false, restError: null, tickerChange: null, startedAt: Date.now(),
+    restBackoffUntil: 0, lastRenderAt: 0, renderTimer: null, lastQuickScoreAt: 0,
+    chartDirty: true, lastChartGate: undefined, lastSignalText: null, lastStatusText: null
   };
+  var inFlight = new Map(); // REST de-duplication: url -> shared promise
+  var htmlCache = {};       // element id -> last innerHTML written (skip no-op DOM writes)
   var WS_ENDPOINTS = [
     "wss://stream.binance.com:9443/stream?streams=",
     "wss://data-stream.binance.vision/stream?streams="
@@ -19,6 +32,41 @@
   var num = function (v, d) { return window.RahasampoFormat.number(v, d); };
   var price = function (v) { return window.RahasampoFormat.price(v); };
 
+  function setTextIfChanged(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  function setHtmlIfChanged(id, html) {
+    var el = $(id);
+    if (!el || htmlCache[id] === html) return;
+    htmlCache[id] = html;
+    el.innerHTML = html;
+  }
+  function retryAfterMs(response) {
+    var raw = response && response.headers && response.headers.get
+      ? response.headers.get("retry-after") : null;
+    var seconds = raw == null ? NaN : Number(raw);
+    if (!Number.isFinite(seconds)) {
+      var dateMs = raw ? Date.parse(raw) : NaN;
+      seconds = Number.isFinite(dateMs) ? (dateMs - Date.now()) / 1000 : NaN;
+    }
+    if (!Number.isFinite(seconds)) seconds = 5;
+    return Math.max(1000, Math.min(60000, Math.ceil(seconds) * 1000));
+  }
+  function noteRateLimit(response) {
+    state.restBackoffUntil = Date.now() + retryAfterMs(response);
+    return Math.ceil((state.restBackoffUntil - Date.now()) / 1000);
+  }
+  function restBackoffActive() { return Date.now() < state.restBackoffUntil; }
+  function dedupe(key, factory) {
+    var existing = inFlight.get(key);
+    if (existing) return existing;
+    var promise = factory();
+    inFlight.set(key, promise);
+    var cleanup = function () { if (inFlight.get(key) === promise) inFlight.delete(key); };
+    promise.then(cleanup, cleanup);
+    return promise;
+  }
+
   function injectUi() {
     var chart = $("chart");
     if (!chart || $("liveScalpPanel")) return;
@@ -26,7 +74,7 @@
     p.id = "liveScalpPanel";
     p.className = "panel";
     p.style.margin = "12px 0";
-    p.innerHTML = '<div class="section-title"><div><strong>Live-signaalit</strong><div class="sub">Aikaväli 1–15 min · päivittyy reaaliajassa</div></div><span id="liveState" class="pill">YHDISTETÄÄN</span></div>' +
+    p.innerHTML = '<div class="section-title"><div><h2 style="margin:0;font-size:17px">Live-signaalit</h2><div class="sub">Aikaväli 1–15 min · päivittyy reaaliajassa</div></div><span id="liveState" class="pill">YHDISTETÄÄN</span></div>' +
       '<div id="liveScalpCards" class="metrics"></div>' +
       '<div class="sub" id="liveMeta">Yhdistetään Binance Spot -markkinadataan…</div>';
     chart.parentNode.insertBefore(p, chart);
@@ -91,13 +139,17 @@
 
   async function getBars(tf, requestedSymbol) {
     var symbol = requestedSymbol || state.symbol;
-    var controller = new AbortController(), timeout = setTimeout(function () { controller.abort(); }, 10000), r;
-    try { r = await fetch("/api/market?endpoint=klines&symbol=" + encodeURIComponent(symbol) + "&interval=" + encodeURIComponent(tf) + "&limit=500", { cache: "no-store", signal: controller.signal }); }
-    catch (error) { throw new Error(error && error.name === "AbortError" ? "Kynttilädatan haku aikakatkaistiin 10 sekunnissa." : "Kynttilädatan haku epäonnistui: " + (error.message || "verkkovirhe")); }
-    finally { clearTimeout(timeout); }
-    if (!r.ok) throw new Error("Kynttilädatan haku HTTP " + r.status);
-    var raw = await r.json();
-    return TradingEngine.enrich(TradingEngine.parseKlines(raw, Date.now()));
+    var url = "/api/market?endpoint=klines&symbol=" + encodeURIComponent(symbol) + "&interval=" + encodeURIComponent(tf) + "&limit=500";
+    return dedupe(url, async function () {
+      var controller = new AbortController(), timeout = setTimeout(function () { controller.abort(); }, 10000), r;
+      try { r = await fetch(url, { cache: "no-store", signal: controller.signal }); }
+      catch (error) { throw new Error(error && error.name === "AbortError" ? "Kynttilädatan haku aikakatkaistiin 10 sekunnissa." : "Kynttilädatan haku epäonnistui: " + (error.message || "verkkovirhe")); }
+      finally { clearTimeout(timeout); }
+      if (r.status === 429) throw new Error("Markkinadatan raja täynnä (429). Uusi yritys aikaisintaan " + noteRateLimit(r) + " s kuluttua.");
+      if (!r.ok) throw new Error("Kynttilädatan haku HTTP " + r.status);
+      var raw = await r.json();
+      return TradingEngine.enrich(TradingEngine.parseKlines(raw, Date.now()));
+    });
   }
 
   function intervalMilliseconds(interval) {
@@ -109,15 +161,25 @@
   async function fetchMarketJson(endpoint, symbol, interval) {
     var query = "endpoint=" + encodeURIComponent(endpoint) + "&symbol=" + encodeURIComponent(symbol);
     if (interval) query += "&interval=" + encodeURIComponent(interval) + "&limit=3";
-    var response = await fetch("/api/market?" + query, { cache: "no-store" });
-    if (!response.ok) throw new Error("Binance REST-varayhteys HTTP " + response.status);
-    return response.json();
+    var url = "/api/market?" + query;
+    return dedupe(url, async function () {
+      var controller = new AbortController();
+      var timeout = setTimeout(function () { controller.abort(); }, 8000);
+      var response;
+      try { response = await fetch(url, { cache: "no-store", signal: controller.signal }); }
+      finally { clearTimeout(timeout); }
+      if (response.status === 429) {
+        throw new Error("Markkinadatan raja täynnä (429). Uusi yritys aikaisintaan " + noteRateLimit(response) + " s kuluttua.");
+      }
+      if (!response.ok) throw new Error("Binance REST-varayhteys HTTP " + response.status);
+      return response.json();
+    });
   }
 
   // REST is a real-data fallback, not synthetic data. It only takes over when
   // the corresponding WebSocket event stream has gone stale.
   async function refreshRestFallback() {
-    if (state.restFallbackBusy) return;
+    if (state.restFallbackBusy || document.hidden || restBackoffActive()) return;
     var now = Date.now(), symbol = state.symbol, interval = state.interval;
     var needTrade = !state.lastTradeAt || now - state.lastTradeAt > 2500;
     var needBook = !state.lastBookAt || now - state.lastBookAt > 1500;
@@ -185,6 +247,7 @@
         var enriched = TradingEngine.enrich(state.chartBars.concat([live]));
         state.chartLive = enriched[enriched.length - 1];
         state.chartSource = "REST";
+        state.chartDirty = true;
         renderLiveChart();
       }).catch(function (error) {
         state.restError = error && error.message ? error.message : "REST-kynttilähaun varayhteys epäonnistui.";
@@ -212,12 +275,14 @@
   }
 
   async function loadChartBars() {
+    if (document.hidden || restBackoffActive()) return;
     var interval = state.interval || "5m";
     var symbol = state.symbol;
     try {
       var bars = await getBars(interval, symbol);
       if (symbol === state.symbol && interval === state.interval) {
         state.chartBars = bars;
+        state.chartDirty = true;
         renderLiveChart();
       }
     } catch (e) {
@@ -234,6 +299,8 @@
   function renderLiveChart() {
     var target = $("chart");
     if (!target) return;
+    state.chartDirty = false;
+    state.lastChartGate = currentGateReason();
     try {
     var sourceBars = Array.isArray(state.chartBars) ? state.chartBars : [];
     if (sourceBars.length < 2) {
@@ -248,16 +315,19 @@
     });
     var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.07 || Math.abs(hi) * 0.002 || 1;
     lo -= pad; hi += pad;
-    var w = 1100, h = 430, l = 18, r = 86, t = 34, btm = 38, pw = w - l - r, ph = h - t - btm, step = pw / d.length, cw = Math.max(2, Math.min(11, step * 0.66));
+    var containerW = target.clientWidth || 1100;
+    var w = Math.max(340, Math.min(1100, containerW)), small = w < 620;
+    var h = small ? 380 : 430, l = 14, r = small ? 64 : 86, t = 34, btm = 38, pw = w - l - r, ph = h - t - btm, step = pw / d.length, cw = Math.max(1.5, Math.min(11, step * 0.66));
+    var axisFont = small ? 12 : 11, titleFont = small ? 14 : 13;
     function x(k) { return l + step * (k + 0.5); }
     function y(v) { return t + (hi - v) / (hi - lo) * ph; }
     var out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;display:block;background:#101d30;border-radius:10px" role="img" aria-label="' + esc(state.symbol) + ' reaaliaikainen kynttiläkaavio">', '<rect width="100%" height="100%" fill="#101d30"/>'];
     for (var g = 0; g <= 6; g++) {
       var gy = t + ph * g / 6, pv = hi - (hi - lo) * g / 6;
       out.push('<line x1="' + l + '" y1="' + gy.toFixed(1) + '" x2="' + (w - r) + '" y2="' + gy.toFixed(1) + '" stroke="#263750"/>');
-      out.push('<text x="' + (w - r + 7) + '" y="' + (gy + 4).toFixed(1) + '" fill="#a8bdd7" font-size="11">' + esc(price(pv)) + '</text>');
+      out.push('<text x="' + (w - r + 6) + '" y="' + (gy + 4).toFixed(1) + '" fill="#a8bdd7" font-size="' + axisFont + '">' + esc(price(pv)) + '</text>');
     }
-    out.push('<text x="' + l + '" y="18" fill="#dce9fa" font-size="13" font-weight="700">' + esc(state.symbol) + ' · LIVE ' + esc(state.interval.toUpperCase()) + ' · ' + d.length + ' kynttilää</text>');
+    out.push('<text x="' + l + '" y="18" fill="#dce9fa" font-size="' + titleFont + '" font-weight="700">' + esc(state.symbol) + ' · LIVE ' + esc(state.interval.toUpperCase()) + ' · ' + d.length + ' kynttilää</text>');
     d.forEach(function (v, k) {
       var op = +v.open, cl = +v.close, hh = +v.high, ll = +v.low, cx = x(k), c = cl >= op ? '#28d7a0' : '#ff647c';
       out.push('<line x1="' + cx.toFixed(1) + '" y1="' + y(hh).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + y(ll).toFixed(1) + '" stroke="' + c + '" stroke-width="1.4"/>');
@@ -275,7 +345,7 @@
       out.push('<line x1="' + l + '" y1="' + yy2.toFixed(1) + '" x2="' + (w - r) + '" y2="' + yy2.toFixed(1) + '" stroke="' + sc + '" stroke-width="2" stroke-dasharray="7 4"/>');
       out.push('<rect x="' + (w - r - 100) + '" y="' + Math.max(t, yy2 - 18).toFixed(1) + '" width="96" height="22" rx="8" fill="' + sc + '"/><text x="' + (w - r - 52) + '" y="' + Math.max(t + 15, yy2 - 3).toFixed(1) + '" text-anchor="middle" fill="#07111f" font-size="11" font-weight="900">' + txt + '</text>');
     }
-    [0, Math.floor((d.length - 1) / 2), d.length - 1].forEach(function (k) { var dt = new Date(d[k].time), lab = dt.toLocaleString('fi-FI', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); out.push('<text x="' + x(k).toFixed(1) + '" y="' + (h - 12) + '" text-anchor="middle" fill="#a8bdd7" font-size="11">' + esc(lab) + '</text>'); });
+    [0, Math.floor((d.length - 1) / 2), d.length - 1].forEach(function (k) { var dt = new Date(d[k].time), lab = dt.toLocaleString('fi-FI', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); out.push('<text x="' + x(k).toFixed(1) + '" y="' + (h - 12) + '" text-anchor="middle" fill="#a8bdd7" font-size="' + axisFont + '">' + esc(lab) + '</text>'); });
     out.push('</svg>');
     target.innerHTML = out.join('');
     } catch (error) {
@@ -286,10 +356,10 @@
   function updateMainMetrics() {
     var livePrice = state.tradePrice || (state.live && state.live.close);
     if (livePrice !== null && livePrice !== undefined) {
-      var pe = $("price"); if (pe) pe.textContent = price(livePrice);
+      var pe = $("price"); if (pe) setTextIfChanged(pe, price(livePrice));
     }
     if (state.tickerChange !== null) {
-      var ce = $("change"); if (ce) { ce.textContent = (state.tickerChange >= 0 ? "+" : "") + num(state.tickerChange, 2) + "%"; ce.className = state.tickerChange >= 0 ? "good" : "bad"; }
+      var ce = $("change"); if (ce) { setTextIfChanged(ce, (state.tickerChange >= 0 ? "+" : "") + num(state.tickerChange, 2) + "%"); var ceCls = state.tickerChange >= 0 ? "good" : "bad"; if (ce.className !== ceCls) ce.className = ceCls; }
     }
     var decision = state.decision;
     var gateReason = currentGateReason();
@@ -298,82 +368,90 @@
     var riskPlan = $("riskPlan"), timestamp = $("timestamp"), rsi = $("rsi"), adx = $("adx"), riskExample = $("riskExampleNote");
 
     if (!decision || !decision.main || !decision.main.bar) {
-      if (sig) { sig.textContent = "ODOTA"; sig.className = "signal wait"; }
-      if (summary) summary.textContent = "Uutta kaupankäyntipäätöstä ei ole laskettu: " + (state.decisionError || "markkinadata puuttuu.");
-      if (passed) passed.textContent = "Ehdot —";
+      // Checklist/timeframes/levels switch to plain text below, so their
+      // cached HTML must not suppress the next decision's render.
+      htmlCache = { riskPlan: htmlCache.riskPlan, liveScalpCards: htmlCache.liveScalpCards };
+      // Signal text is aria-live: write only on change so screen readers
+      // announce transitions, not every render tick.
+      if (sig) { setTextIfChanged(sig, "ODOTA"); if (sig.className !== "signal wait") sig.className = "signal wait"; }
+      if (summary) setTextIfChanged(summary, "Uutta kaupankäyntipäätöstä ei ole laskettu: " + (state.decisionError || "markkinadata puuttuu."));
+      if (passed) setTextIfChanged(passed, "Ehdot —");
       if (riskExample) riskExample.hidden = true;
-      if (checklist) checklist.textContent = "Tarkistuslista ei ole voimassa ilman tuoretta, täydellistä markkina-analyysiä.";
-      if (timeframes) timeframes.textContent = "Aikavälivahvistusta ei ole saatavilla.";
-      if (levels) levels.textContent = "Tukia, vastuksia tai indikaattoreita ei näytetä ilman vahvistettua dataa.";
-      if (riskPlan) riskPlan.innerHTML = '<div class="signal wait">ODOTA</div><p>Uutta riskisuunnitelmaa ei ole käytettävissä.</p>';
-      if (timestamp) timestamp.textContent = "Analyysiä ei päivitetty";
-      if (rsi) rsi.textContent = "—";
-      if (adx) adx.textContent = "—";
+      if (checklist) setTextIfChanged(checklist, "Tarkistuslista ei ole voimassa ilman tuoretta, täydellistä markkina-analyysiä.");
+      if (timeframes) setTextIfChanged(timeframes, "Aikavälivahvistusta ei ole saatavilla.");
+      if (levels) setTextIfChanged(levels, "Tukia, vastuksia tai indikaattoreita ei näytetä ilman vahvistettua dataa.");
+      if (riskPlan) setHtmlIfChanged("riskPlan", '<div class="signal wait">ODOTA</div><p>Uutta riskisuunnitelmaa ei ole käytettävissä.</p>');
+      if (timestamp) setTextIfChanged(timestamp, "Analyysiä ei päivitetty");
+      setTextIfChanged($("snapshotTime"), "—");
+      if (rsi) setTextIfChanged(rsi, "—");
+      if (adx) setTextIfChanged(adx, "—");
     } else {
       var bar = decision.main.bar;
       var direction = gateReason ? "WAIT" : decision.direction;
       if (sig) {
-        sig.textContent = direction === "BUY" ? "OSTA · SPOT" :
+        setTextIfChanged(sig, direction === "BUY" ? "OSTA · SPOT" :
           direction === "SELL" ? "MYY / KEVENNÄ" :
-          gateReason ? "ODOTA · " + gateReason : "ODOTA";
-        sig.className = "signal " + (direction === "BUY" ? "buy" : direction === "SELL" ? "sell" : "wait");
+          gateReason ? "ODOTA · " + gateReason : "ODOTA");
+        var sigCls = "signal " + (direction === "BUY" ? "buy" : direction === "SELL" ? "sell" : "wait");
+        if (sig.className !== sigCls) sig.className = sigCls;
       }
-      if (summary) summary.textContent = gateReason ? "SIGNAALI ESTETTY: " + gateReason :
-        decision.reason + (decision.blockingReasons && decision.blockingReasons.length ? " Estävät ehdot: " + decision.blockingReasons.join(" · ") : "");
+      if (summary) setTextIfChanged(summary, gateReason ? "SIGNAALI ESTETTY: " + gateReason :
+        decision.reason + (decision.blockingReasons && decision.blockingReasons.length ? " Estävät ehdot: " + decision.blockingReasons.join(" · ") : ""));
       var dataItems = (decision.checklist || []).filter(function (x) { return x.group === "Data OK"; });
       var technicalItems = (decision.checklist || []).filter(function (x) { return x.group === "Trendi" || x.group === "Ajoitus"; });
       var dataPassed = dataItems.filter(function (x) { return x.ok; }).length;
       var technicalPassed = technicalItems.filter(function (x) { return x.ok; }).length;
-      if (passed) passed.textContent = "Data " + dataPassed + "/" + dataItems.length + " · Tekniset " + technicalPassed + "/" + technicalItems.length + " · Yhteensä " + decision.passed + "/" + decision.total;
+      if (passed) setTextIfChanged(passed, "Data " + dataPassed + "/" + dataItems.length + " · Tekniset " + technicalPassed + "/" + technicalItems.length + " · Yhteensä " + decision.passed + "/" + decision.total);
       if (riskExample) riskExample.hidden = direction === "WAIT";
-      if (rsi) rsi.textContent = num(bar.rsi, 1);
-      if (adx) adx.textContent = num(bar.adx, 1);
-      if (timestamp) timestamp.textContent = "Viimeisin suljettu kynttilä " + new Date(bar.closeTime).toLocaleString("fi-FI");
-      if (checklist) checklist.innerHTML = (decision.checklist || []).map(function (item) {
+      if (rsi) setTextIfChanged(rsi, num(bar.rsi, 1));
+      if (adx) setTextIfChanged(adx, num(bar.adx, 1));
+      if (timestamp) setTextIfChanged(timestamp, "Viimeisin suljettu kynttilä " + new Date(bar.closeTime).toLocaleString("fi-FI"));
+      setTextIfChanged($("snapshotTime"), Number.isFinite(state.snapshotCloseTime) ? new Date(state.snapshotCloseTime).toLocaleTimeString("fi-FI") : "—");
+      if (checklist) setHtmlIfChanged("checklist", (decision.checklist || []).map(function (item) {
         return '<div class="check"><span class="check-mark ' + (item.ok ? "yes" : "no") + '">' + (item.ok ? "✓" : "×") +
           '</span><span>' + esc(item.name) + (item.detail ? '<small class="sub" style="display:block;margin-top:3px">' + esc(item.detail) + '</small>' : "") + '</span></div>';
-      }).join("");
+      }).join(""));
       if (timeframes) {
         var rows = [{name:state.interval + " (valittu)",bias:decision.main.checks.bias}];
         var higherRows = state.higherIntervals || ["1h","4h","1d"], firstRequired = decision.higher && decision.higher.length >= 3 ? 1 : 0;
         for (var hi = firstRequired; hi < higherRows.length; hi++) {
           if (higherRows[hi] !== state.interval && decision.higher && decision.higher[hi]) rows.push({name:higherRows[hi],bias:decision.higher[hi].checks.bias});
         }
-        timeframes.innerHTML = rows.map(function (item) {
+        setHtmlIfChanged("timeframes", rows.map(function (item) {
           var label = item.bias === "bull" ? "NOUSU" : item.bias === "bear" ? "LASKU" : "EPÄSELVÄ";
           var cls = item.bias === "bull" ? "good" : item.bias === "bear" ? "bad" : "neutral";
           return '<div class="kv"><span>' + esc(item.name) + '</span><strong class="' + cls + '">' + label + '</strong></div>';
-        }).join("");
+        }).join(""));
       }
-      if (levels) levels.innerHTML =
+      if (levels) setHtmlIfChanged("levels",
         '<div class="kv"><span>Tuki (30 edellistä suljettua kynttilää)</span><strong>' + price(decision.main.support) + '</strong></div>' +
         '<div class="kv"><span>Vastus (30 edellistä suljettua kynttilää)</span><strong>' + price(decision.main.resistance) + '</strong></div>' +
         '<div class="kv"><span>ATR (14)</span><strong>' + price(bar.atr) + '</strong></div>' +
         '<div class="kv"><span>Volyymi / 20 kynttilän keskiarvo</span><strong>' + num(bar.volumeRatio, 2) + "×</strong></div>" +
-        '<div class="kv"><span>Markkinahinnan ikä</span><strong>' + num(decision.priceAgeMs / 1000, 1) + " s</strong></div>";
+        '<div class="kv"><span>Markkinahinnan ikä</span><strong>' + num(decision.priceAgeMs / 1000, 1) + " s</strong></div>");
       if (riskPlan) {
         if (gateReason || direction === "WAIT") {
-          riskPlan.innerHTML = '<div class="signal wait">Ei kauppaa</div><p>' + esc(gateReason || "Kaikki hyväksytyt kaupankäyntiehdot eivät täyty.") + '</p><p class="sub">Positiota ei ehdoteta ODOTA-tilassa.</p>';
+          setHtmlIfChanged("riskPlan", '<div class="signal wait">Ei kauppaa</div><p>' + esc(gateReason || "Kaikki hyväksytyt kaupankäyntiehdot eivät täyty.") + '</p><p class="sub">Positiota ei ehdoteta ODOTA-tilassa.</p>');
         } else if (direction === "BUY") {
-          riskPlan.innerHTML = '<div class="signal buy">OSTA · SPOT</div>' +
+          setHtmlIfChanged("riskPlan", '<div class="signal buy">OSTA · SPOT</div>' +
             '<div class="kv"><span>Sisääntulo (markkinahinta)</span><strong>' + price(decision.entry) + '</strong></div>' +
             '<div class="kv"><span>Stop-loss (arvio)</span><strong>' + price(decision.stop) + '</strong></div>' +
             '<div class="kv"><span>Tavoite (arvio)</span><strong>' + price(decision.target) + '</strong></div>' +
             '<div class="kv"><span>Arvioitu määrä</span><strong>' + num(decision.qty, 6) + '</strong></div>' +
             '<div class="kv"><span>Arvioitu riski</span><strong>' + num(decision.estimatedLoss, 2) + ' USDT</strong></div>' +
-            '<div class="kv"><span>Arvioitu tuotto</span><strong>' + num(decision.estimatedGain, 2) + ' USDT</strong></div>';
+            '<div class="kv"><span>Arvioitu tuotto</span><strong>' + num(decision.estimatedGain, 2) + ' USDT</strong></div>');
         } else {
-          riskPlan.innerHTML = '<div class="signal sell">MYY / KEVENNÄ · SPOT</div><p>Myynti koskee vain jo omistamaasi omaisuutta. Sovellus ei avaa short-positiota eikä keksi myytävää määrää.</p>' +
+          setHtmlIfChanged("riskPlan", '<div class="signal sell">MYY / KEVENNÄ · SPOT</div><p>Myynti koskee vain jo omistamaasi omaisuutta. Sovellus ei avaa short-positiota eikä keksi myytävää määrää.</p>' +
             '<div class="kv"><span>Viitehinta</span><strong>' + price(decision.entry) + '</strong></div>' +
             '<div class="kv"><span>Stop-taso (arvio)</span><strong>' + price(decision.stop) + '</strong></div>' +
-            '<div class="kv"><span>Tavoitetaso (arvio)</span><strong>' + price(decision.target) + '</strong></div>';
+            '<div class="kv"><span>Tavoitetaso (arvio)</span><strong>' + price(decision.target) + '</strong></div>');
         }
       }
     }
     var sp = $("spread");
     if (sp) {
       var validBook = Number.isFinite(state.bid) && Number.isFinite(state.ask) && state.bid > 0 && state.ask >= state.bid;
-      sp.textContent = validBook ? num((state.ask - state.bid) / ((state.ask + state.bid) / 2) * 100, 4) + "%" : "—";
+      setTextIfChanged(sp, validBook ? num((state.ask - state.bid) / ((state.ask + state.bid) / 2) * 100, 4) + "%" : "—");
     }
   }
 
@@ -381,28 +459,56 @@
     injectUi();
     var displayScores = {};
     ["1m", "3m", "5m", "15m"].forEach(function (tf) { displayScores[tf] = gatedScore(scores[tf]); });
-    $("liveScalpCards").innerHTML = ["1m", "3m", "5m", "15m"].map(function (tf) { return cardHtml(tf, displayScores[tf]); }).join("");
+    setHtmlIfChanged("liveScalpCards", ["1m", "3m", "5m", "15m"].map(function (tf) { return cardHtml(tf, displayScores[tf]); }).join(""));
     var age = state.lastTradeAt ? Math.max(0, (Date.now() - state.lastTradeAt) / 1000) : Infinity;
     var gateReason = currentGateReason();
-    $("liveState").textContent = gateReason ? "SIGNAALI ESTETTY" : age < 3 ? (state.tradeSource === "WEBSOCKET" ? "● LIVE · WS" : "● LIVE · REST-varayhteys") : "YHTEYS HILJAINEN";
-    $("liveState").className = "pill " + (!gateReason && age < 3 ? "good" : "bad");
+    setTextIfChanged($("liveState"), gateReason ? "SIGNAALI ESTETTY" : age < 3 ? (state.tradeSource === "WEBSOCKET" ? "● LIVE · WS" : "● LIVE · REST-varayhteys") : "YHTEYS HILJAINEN");
+    var liveStateCls = "pill " + (!gateReason && age < 3 ? "good" : "bad");
+    if ($("liveState").className !== liveStateCls) $("liveState").className = liveStateCls;
     var validBook = Number.isFinite(state.bid) && Number.isFinite(state.ask) && state.bid > 0 && state.ask >= state.bid;
-    $("liveMeta").textContent = "Hinta " + price(state.tradePrice || state.live && state.live.close) + " USDT · bid " + price(state.bid) + " · ask " + price(state.ask) + " · spread " + (validBook ? num((state.ask - state.bid) / ((state.ask + state.bid) / 2) * 100, 4) + "%" : "—") + " · kynttiläsnapshot " + (Number.isFinite(state.snapshotCloseTime) ? new Date(state.snapshotCloseTime).toLocaleTimeString("fi-FI") : "odottaa dataa") + " · hinta " + state.tradeSource + " · order book " + state.bookSource + " · kauppatapahtumia " + state.trades + " · WS-uudelleenyhdistämisiä " + state.reconnects + (state.restError ? " · REST-varoitus: " + state.restError : "") + (gateReason ? " · SIGNAALIT ESTETTY: " + gateReason : " · dataportti OK");
+    setTextIfChanged($("liveMeta"), "Hinta " + price(state.tradePrice || state.live && state.live.close) + " USDT · bid " + price(state.bid) + " · ask " + price(state.ask) + " · spread " + (validBook ? num((state.ask - state.bid) / ((state.ask + state.bid) / 2) * 100, 4) + "%" : "—") + " · kynttiläsnapshot " + (Number.isFinite(state.snapshotCloseTime) ? new Date(state.snapshotCloseTime).toLocaleTimeString("fi-FI") : "odottaa dataa") + " · hinta " + state.tradeSource + " · order book " + state.bookSource + " · kauppatapahtumia " + state.trades + " · WS-uudelleenyhdistämisiä " + state.reconnects + (state.restError ? " · REST-varoitus: " + state.restError : "") + (gateReason ? " · SIGNAALIT ESTETTY: " + gateReason : " · dataportti OK"));
+    // The live layer owns the status line too; write only on change so its
+    // aria-live region announces transitions instead of every tick.
+    var statusEl = $("status");
+    if (statusEl) {
+      var statusText = gateReason ? "SIGNAALI ESTETTY: " + gateReason + ". Vanhentunutta dataa ei käytetä uuteen signaaliin."
+        : state.decision ? "Live-markkinadata OK. Päätös on laskettu sulkeutuneista kynttilöistä ja tuoreesta order bookista."
+        : "Odotetaan täyttä markkina-analyysiä…";
+      var statusCls = "status " + (gateReason ? "error" : state.decision ? "ok" : "");
+      if (state.lastStatusText !== statusText) {
+        state.lastStatusText = statusText;
+        statusEl.textContent = statusText;
+        statusEl.className = statusCls;
+      }
+    }
     updateMainMetrics();
   }
 
+  // Coalesce WebSocket-driven renders to at most ~4/s with a trailing
+  // render, instead of rebuilding the DOM and SVG on every trade tick.
+  function scheduleRender() {
+    if (document.hidden || state.renderTimer) return;
+    var wait = Math.max(0, 250 - (Date.now() - state.lastRenderAt));
+    state.renderTimer = setTimeout(function () {
+      state.renderTimer = null;
+      if (document.hidden) return;
+      state.lastRenderAt = Date.now();
+      updateUi(state.lastScores || {});
+      if (state.chartDirty || currentGateReason() !== state.lastChartGate) renderLiveChart();
+    }, wait);
+  }
+
   async function refreshTicker() {
+    if (document.hidden || restBackoffActive()) return;
     var symbol = state.symbol;
     try {
-      var r = await fetch("/api/market?endpoint=ticker24hr&symbol=" + encodeURIComponent(symbol), { cache: "no-store" });
-      if (r.ok) {
-        var d = await r.json();
-        if (symbol === state.symbol) state.tickerChange = n(d.priceChangePercent);
-      }
+      var d = await fetchMarketJson("ticker24hr", symbol);
+      if (symbol === state.symbol) state.tickerChange = n(d.priceChangePercent);
     } catch (e) {}
   }
 
   async function refreshScalpScores() {
+    if (document.hidden || restBackoffActive()) return;
     var symbol = state.symbol, selectedInterval = state.interval;
     var scalpTimeframes = ["1m", "3m", "5m", "15m"];
     var higherIntervals = selectedInterval === "1h" ? ["4h", "1d"] : selectedInterval === "4h" ? ["1d", "3d"] : selectedInterval === "1d" ? ["3d", "1w"] : ["1h", "4h", "1d"];
@@ -517,10 +623,15 @@
             state.bid = bid; state.ask = ask; state.lastBookAt = Date.now(); state.bookSource = "WEBSOCKET";
           }
         }
-        if (d.e === "kline") { var k = d.k; var candle = { time: n(k.t), closeTime: n(k.T), open: n(k.o), high: n(k.h), low: n(k.l), close: n(k.c), volume: n(k.v) }; if (k.i === "1m") state.live = candle; if (k.i === state.interval) state.chartLive = candle; }
-        var quick = scoreFor(state.bars, state.tradePrice);
-        state.lastScores = Object.assign({}, state.lastScores || {}, { "1m": quick });
-        updateUi(state.lastScores);
+        if (d.e === "kline") { var k = d.k; var candle = { time: n(k.t), closeTime: n(k.T), open: n(k.o), high: n(k.h), low: n(k.l), close: n(k.c), volume: n(k.v) }; if (k.i === "1m") state.live = candle; if (k.i === state.interval) { state.chartLive = candle; state.chartDirty = true; } }
+        // Re-enriching 500 bars on every trade tick is wasteful; the 1m
+        // technical score is refreshed at most once a second.
+        if (Date.now() - state.lastQuickScoreAt >= 1000) {
+          state.lastQuickScoreAt = Date.now();
+          var quick = scoreFor(state.bars, state.tradePrice);
+          state.lastScores = Object.assign({}, state.lastScores || {}, { "1m": quick });
+        }
+        scheduleRender();
       } catch (e) {}
     };
     socket.onerror = function () {
@@ -559,6 +670,35 @@
       });
     });
     if (countEl) countEl.addEventListener("change", renderLiveChart);
+    ["capital", "riskPct", "exposurePct", "feePct", "slippagePct"].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener("change", function () { refreshScalpScores(); });
+    });
+    var updateEl = $("update");
+    if (updateEl) updateEl.addEventListener("click", function () {
+      // Manual refresh goes through the live owner, not the inline loader.
+      refreshTicker();
+      refreshScalpScores();
+      loadChartBars();
+      refreshRestFallback();
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) return;
+      // Background tabs pause REST polling and rendering (guards above);
+      // catch up immediately when the tab becomes visible again. The
+      // freshness gate keeps the signal blocked until data is fresh.
+      refreshTicker();
+      refreshScalpScores();
+      loadChartBars();
+      refreshRestFallback();
+      updateUi(state.lastScores || {});
+      renderLiveChart();
+    });
+    var resizeTimer = null;
+    window.addEventListener("resize", function () {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderLiveChart, 200);
+    });
     state.symbol = symbolEl ? symbolEl.value : "BTCUSDT";
     state.interval = intervalEl ? intervalEl.value : "5m";
     try { state.bars = await getBars("1m"); await loadChartBars(); } catch (e) { var st = $("status"); if (st) { st.textContent = "Reaaliaikaisen datan alustaminen epäonnistui: " + e.message; st.className = "status error"; } }
@@ -571,8 +711,10 @@
     setInterval(refreshTicker, 10000);
     setInterval(loadChartBars, 30000);
     setInterval(function () {
+      if (document.hidden) return;
+      state.lastRenderAt = Date.now();
       updateUi(state.lastScores || {});
-      renderLiveChart();
+      if (state.chartDirty || currentGateReason() !== state.lastChartGate) renderLiveChart();
     }, 1000);
   }
 

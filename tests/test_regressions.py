@@ -15,6 +15,20 @@ class RegressionTests(unittest.TestCase):
         # below that or a bare invocation always fails.
         self.assertGreaterEqual(int(match.group(1)), 220)
 
+    def test_streamlit_learning_write_is_atomic_and_labelled_experimental(self):
+        # app.py runs the Streamlit UI on import, so guard its wiring by
+        # source: the learning file must go through the atomic writer and
+        # the unvalidated learning / uncalibrated confidence must stay
+        # labelled as such in the UI.
+        source = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn("atomic_write_json(LEARNING_FILE", source)
+        self.assertNotIn('open(LEARNING_FILE, "w"', source,
+                         "learning file must never be truncated in place")
+        self.assertIn("kokeellinen", source)
+        self.assertIn("validoimaton", source)
+        self.assertIn("kalibroimaton", source)
+        self.assertIn("päiväankkuroitu", source)
+
     def test_gpt_logic_imports_and_fails_clearly_without_client(self):
         path = ROOT / "gpt" / "gpt" / "gpt" / "gpt" / "gpt_logic.py"
         spec = importlib.util.spec_from_file_location("gpt_logic", path)

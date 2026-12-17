@@ -42,9 +42,23 @@ function createPersistentEtoroPaperLedger(options = {}) {
       snapshot: ledger.snapshot()
     };
     try {
-      fs.writeFileSync(temporaryPath, JSON.stringify(payload, null, 2) + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
+      const fd = fs.openSync(temporaryPath, "wx", 0o600);
+      try {
+        fs.writeFileSync(fd, JSON.stringify(payload, null, 2) + "\n", "utf8");
+        // Flush to disk before the rename so a crash cannot leave the
+        // renamed ledger pointing at unwritten (zero-length) contents.
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
       fs.chmodSync(temporaryPath, 0o600);
       fs.renameSync(temporaryPath, filePath);
+      // Best effort: persist the directory entry itself. Some platforms
+      // cannot fsync a directory; the file contents are already durable.
+      try {
+        const directoryFd = fs.openSync(directory, "r");
+        try { fs.fsyncSync(directoryFd); } finally { fs.closeSync(directoryFd); }
+      } catch {}
     } catch (error) {
       try { fs.unlinkSync(temporaryPath); } catch {}
       throw error;

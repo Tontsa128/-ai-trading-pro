@@ -70,6 +70,7 @@ A GitHub Actions workflow (\`.github/workflows/paper-trading-cycle.yml\`) runs e
 - GitHub Actions must be enabled and the repository's workflow token must be allowed to write to the repository for cycle reports to persist. If there is no run in the workflow history, start it manually at https://github.com/Tontsa128/-ai-trading-pro/actions/workflows/paper-trading-cycle.yml using **Run workflow**. A missing run is not evidence of a Binance error; inspect the first actual run's logs before diagnosing HTTP 451 or permissions.
 - GitHub scheduled jobs are best-effort and can run late. This is a decision every two hours, not a continuous execution engine. Stops/targets are checked against the latest closed hourly candle at each run, so intraperiod moves may be missed.
 - Review report errors, realized/unrealized P&L, drawdown and costs before changing the strategy. Do not auto-tune parameters from a small sample.
+- Each report also records near-miss analysis (gates passed per symbol, WAIT near-misses with at most two failed gates, and the most common blocking conditions) so it is visible why BUY does not trigger; this is analysis only and never relaxes a gate. A candle gap inside the trailing 220-bar analysis window forces WAIT and blocks new entries for that symbol (fail closed), aggregate exposure is capped at 60% of equity (3 x 20%), and drawdown is reported every cycle. See `docs/execution-spec.md` for how paper execution differs from the backtest.
 
 
 ## Fast paper trading (5-second / 15-second research)
@@ -84,6 +85,7 @@ The separate workflow fast-paper-trading.yml prefers Binance public Spot WebSock
 - A GitHub Actions schedule is best-effort, not a permanently connected trading server. Vercel hosts the static dashboard; it does not keep this WebSocket worker running continuously. For truly uninterrupted 24/7 streaming, run the worker on an always-on host with monitoring and durable storage.
 - The latest JSON state and report history for all three paper workflows are saved on the dedicated paper-data branch, not main. A retry-safe writer handles concurrent pushes; Vercel's Git configuration disables deployments from the paper-data branch, while its ignored-build script skips report-only and documentation/test/workflow commits. The public dashboard can read report JSON from that branch without producing a Vercel deployment for each refresh.
 - Paper only: no private API keys, account balances, or real orders are used. Do not enable real-money execution based on these results.
+- This strategy is **unvalidated** (`validationStatus: "unvalidated"` in every report). With a +0.65% target, -0.40% stop and simulated fees/slippage, the breakeven win rate is about 62% on exact simulated fills and about 76% under a conservative 0.40pp round-trip friction allowance; each report's `costMath` block shows the calculation. Do not tune parameters from session results.
 
 
 ## Binance historical candle archive (point-in-time data)
@@ -106,6 +108,10 @@ Signals, matured outcomes and summaries are stored separately from paper trades 
 
 The archive workflow evaluates the canonical 1h signal engine against the last closed 4h and 1d candles available at each 1h close. It reports BUY/SELL/WAIT and WAIT-near-miss counts, long/short core setup counts, every failed checklist gate, the unchanged long-only Spot backtest, and fee-adjusted buy-and-hold / deterministic 100-seed random-direction reference returns. It requires at least 220 candles on all three timeframes and fails if any archived interval contains a gap. The report is saved to `paper-data/historical-data/diagnostics/latest.json`. The backtest's trade count is long-only executable Spot simulation; SELL signal counts are directional research observations, not short trades. Historical spread is assumed at 0.10% because historical order-book snapshots are not archived. No thresholds, strategy rules or production behavior are changed by this diagnostics workflow.
 
+
+## Walk-forward validation (frozen parameters, research only)
+
+`node scripts/walk-forward-validation.js --data-dir <archive-dir> --symbol BTCUSDT` measures the frozen strategy on anchored expanding out-of-sample folds over the archived candles (about 12 months initial training, about 3 months per test fold, 30-bar purge, 1x/2x/3x cost stress). There is no parameter search: results must not be used to retune thresholds and then re-report the same windows as validation. `--synthetic` runs a deterministic plumbing smoke test that is not evidence. Protocol and backtest/paper execution differences are documented in `docs/execution-spec.md`.
 
 ## eToro read-only market research (isolated integration)
 

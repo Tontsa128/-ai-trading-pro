@@ -10,7 +10,15 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from radar_indicators import add_indicators, signal_context_is_valid, validate_ohlcv
+from radar_indicators import (
+    LEARNING_HISTORY_LIMIT,
+    LEARNING_MAX_ADJUSTMENT,
+    add_indicators,
+    atomic_write_json,
+    learning_adjustment,
+    signal_context_is_valid,
+    validate_ohlcv,
+)
 
 
 # ============================================================
@@ -114,13 +122,18 @@ st.sidebar.divider()
 
 show_fast = st.sidebar.checkbox("EMA9 / EMA21", True)
 show_slow = st.sidebar.checkbox("EMA50 / EMA100", True)
-show_vwap = st.sidebar.checkbox("VWAP", False)
+show_vwap = st.sidebar.checkbox("VWAP (päiväankkuroitu)", False)
 show_levels = st.sidebar.checkbox("Support / Resistance", True)
 show_patterns = st.sidebar.checkbox("Pattern-merkinnät", True)
 live_on = st.sidebar.toggle("Live päällä", True)
 
 st.sidebar.divider()
-learning_on = st.sidebar.toggle("Oppiminen päällä", True)
+learning_on = st.sidebar.toggle("Oppiminen päällä (kokeellinen)", True)
+st.sidebar.caption(
+    "Oppiminen on kokeellinen ja validoimaton: se perustuu manuaalisiin "
+    "onnistui/epäonnistui-merkintöihin ilman tilastollista tarkistusta. "
+    f"Sen vaikutus scoreen on rajattu välille ±{LEARNING_MAX_ADJUSTMENT} pistettä."
+)
 
 if st.sidebar.button("🔄 Resetoi data"):
     st.session_state.df = None
@@ -585,17 +598,21 @@ def live_reaction(df):
 def read_learning():
     try:
         with open(LEARNING_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            history = json.load(f)
     except Exception:
         return []
+    # A corrupt or hand-edited file must not crash save_learning_result
+    # (which appends) or be mistaken for real history.
+    return history if isinstance(history, list) else []
 
 
 def write_learning(history):
+    """Atomically persist learning history; return success for the UI."""
     try:
-        with open(LEARNING_FILE, "w", encoding="utf-8") as f:
-            json.dump(history[-300:], f, ensure_ascii=False, indent=2)
+        atomic_write_json(LEARNING_FILE, history[-LEARNING_HISTORY_LIMIT:])
+        return True
     except Exception:
-        pass
+        return False
 
 
 def feature_signature(ai_temp):
@@ -608,50 +625,24 @@ def feature_signature(ai_temp):
 
 
 def learning_adjust(score, ai_temp):
+    # Experimental and unvalidated (manual labels, no hold-out check);
+    # learning_adjustment hard-caps the effect at
+    # +/-LEARNING_MAX_ADJUSTMENT points. See radar_indicators.py.
     if not learning_on:
-        return score, "Oppiminen pois päältä"
+        return score, "Oppiminen (kokeellinen) pois päältä"
 
     history = read_learning()
-    if not isinstance(history, list) or not history:
-        return score, "Ei vielä oppimishistoriaa"
+    if not history:
+        return score, "Ei vielä oppimishistoriaa (kokeellinen oppiminen)"
 
     sig = feature_signature(ai_temp)
-    # The adjustment must push the score further in the recorded
-    # direction on a win and pull it back on a loss. Adding +2 for every
-    # win regardless of direction weakened MYY signals after MYY wins
-    # and strengthened them after MYY losses (exactly backwards).
-    direction_sign = {"OSTA": 1, "MYY": -1}.get(sig.get("direction"), 0)
-    if direction_sign == 0:
-        return score, "Oppiminen: ei suuntaa, ei säätöä"
-    adjustment = 0
-    matches = 0
-
-    for item in history[-120:]:
-        if not isinstance(item, dict):
-            continue
-        features = item.get("features", {})
-        if not isinstance(features, dict):
-            continue
-        result = item.get("result")
-        # Opposite-direction history must never adjust this signal.
-        if features.get("direction") != sig.get("direction"):
-            continue
-
-        similarity = 0
-        for key in ["bias", "structure", "triangle", "direction"]:
-            if features.get(key) == sig.get(key):
-                similarity += 1
-
-        if similarity >= 2:
-            matches += 1
-            if result == "win":
-                adjustment += 2 * direction_sign
-            elif result == "loss":
-                adjustment -= 2 * direction_sign
-
-    adjustment = max(-12, min(12, adjustment))
-
-    return score + adjustment, f"Oppiminen: {matches} osumaa, säätö {adjustment:+d}"
+    if sig.get("direction") not in ("OSTA", "MYY"):
+        return score, "Oppiminen (kokeellinen): ei suuntaa, ei säätöä"
+    adjustment, matches = learning_adjustment(history, sig)
+    return score + adjustment, (
+        f"Oppiminen (kokeellinen, validoimaton): {matches} osumaa, "
+        f"säätö {adjustment:+d} (raja ±{LEARNING_MAX_ADJUSTMENT})"
+    )
 
 
 def save_learning_result(result, ai):
@@ -664,7 +655,7 @@ def save_learning_result(result, ai):
         "score": ai["score"],
         "level": ai["level"],
     })
-    write_learning(history)
+    return write_learning(history)
 
 
 # ============================================================
@@ -739,10 +730,10 @@ def ai_engine(df):
 
     if price > live.VWAP:
         score += 4
-        notes.append("Hinta VWAP yläpuolella")
+        notes.append("Hinta päiväankkuroidun VWAP:n yläpuolella")
     else:
         score -= 4
-        notes.append("Hinta VWAP alapuolella")
+        notes.append("Hinta päiväankkuroidun VWAP:n alapuolella")
 
     if live.RSI < 30:
         score += 10
@@ -838,7 +829,10 @@ def ai_engine(df):
     if signal_context_valid and no_trade and abs(final) < 18:
         level = "EI TREIDIÄ"
 
+    # Uncalibrated heuristic derived from |score| only. It is NOT a
+    # measured success probability and must be labelled as such in the UI.
     confidence = int(min(95, max(45, 50 + abs(final) * 0.45)))
+    notes.append("Varmuusprosentti on kalibroimaton heuristiikka, ei onnistumistodennäköisyys.")
 
     atr = max(float(live.ATR), price * 0.001)
 
@@ -911,7 +905,9 @@ def signal_box(ai):
         cls = "wait"
 
     st.markdown(
-        f'<div class="signal {cls}">{level}<br>{conf}%</div>',
+        f'<div class="signal {cls}">{level}<br>{conf}%'
+        '<div style="font-size:13px;font-weight:600;">'
+        "varmuusarvio — kalibroimaton, ei todennäköisyys</div></div>",
         unsafe_allow_html=True,
     )
 
@@ -994,7 +990,7 @@ def remember(ai):
         "Signaali": ai["level"],
         "Hinta": round(ai["price"], 4),
         "Score": ai["score"],
-        "Varmuus": ai["confidence"],
+        "Varmuus % (kalibroimaton)": ai["confidence"],
         "Pattern": ai["triangle"],
         "Structure": ai["structure"],
     }
@@ -1076,17 +1072,23 @@ def run_app():
 
     with d:
         st.markdown('<div class="card">', unsafe_allow_html=True)
-        st.subheader("🧠 Opeta AI:ta")
-        st.write("Kun signaali oli hyvä tai huono, tallenna tulos.")
+        st.subheader("🧠 Opeta AI:ta (kokeellinen)")
+        st.write("Kun signaali oli hyvä tai huono, tallenna tulos. "
+                 "Oppiminen on validoimatonta ja sen score-vaikutus on rajattu "
+                 f"välille ±{LEARNING_MAX_ADJUSTMENT} pistettä.")
         colw, coll = st.columns(2)
         with colw:
             if st.button("✅ Tämä onnistui", use_container_width=True):
-                save_learning_result("win", ai)
-                st.success("Tallennettu voitolliseksi malliksi.")
+                if save_learning_result("win", ai):
+                    st.success("Tallennettu voitolliseksi malliksi.")
+                else:
+                    st.error("Tallennus epäonnistui — oppimishistoriaa ei kirjoitettu.")
         with coll:
             if st.button("❌ Tämä epäonnistui", use_container_width=True):
-                save_learning_result("loss", ai)
-                st.error("Tallennettu virheeksi.")
+                if save_learning_result("loss", ai):
+                    st.error("Tallennettu virheeksi.")
+                else:
+                    st.error("Tallennus epäonnistui — oppimishistoriaa ei kirjoitettu.")
         st.markdown("</div>", unsafe_allow_html=True)
 
     with st.expander("🧠 Miksi AI sanoo näin?"):

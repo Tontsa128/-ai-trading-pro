@@ -22,3 +22,12 @@ assert.match(source,/websocketIdleTimeouts:\s*socketIdleTimeouts/,"report expose
 assert.match(source,/websocketHandshakeTimeouts:\s*socketHandshakeTimeouts/,"report exposes handshake timeout counts");
 assert.ok((source.match(/if \(socket !== currentSocket\) return;/g)||[]).length>=4,"callbacks from replaced sockets cannot clear the active socket timeout or alter the current feed");
 console.log("Fast paper trader tests passed.");
+assert.match(source,/validationStatus: "unvalidated"/,"fast paper report is marked unvalidated");
+assert.match(source,/UNVALIDATED: this strategy has no out-of-sample validation/);
+assert.match(source,/function costMath\(\)/,"report includes breakeven cost mathematics");
+assert.match(source,/Engine\.breakevenMath\(TARGET_PCT, STOP_PCT, 0\.40\)/,
+  "conservative barrier approximation uses the audit 0.40pp round-trip friction");
+assert.match(source,/exactSimulatedFills/,"exact simulated-fill breakeven is reported separately");
+assert.match(source,/breakevenWinRatePct/,"breakeven win rate is exposed in the report");
+assert.match(source,/do not tune parameters from session results/i);
+console.log("Fast paper trader unvalidated marking and breakeven cost-math tests passed.");

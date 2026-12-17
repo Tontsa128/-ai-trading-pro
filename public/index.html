@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--line:#263750;--muted:#9db0c8;--green:#28d7a0;--red:#ff647c;--gold:#ffd166;--blue:#67b7ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#132642 0,#07111f 55%);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#edf5ff}
-main{max-width:1450px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{font-size:clamp(22px,4vw,32px);font-weight:850;letter-spacing:-.7px}.sub,.muted{color:var(--muted)}.tag,.pill{display:inline-block;border:1px solid #35506d;border-radius:999px;padding:5px 10px;font-size:12px;color:#b8cbe2}.pill{border:0;background:#20334b;padding:3px 8px}
+main{max-width:1450px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{font-size:clamp(22px,4vw,32px);font-weight:850;letter-spacing:-.7px;margin:0}h2{font-size:17px;margin:0}caption{text-align:left;font-weight:700;padding:0 0 8px;color:#dce9fa}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}details>summary{cursor:pointer;list-style-position:outside}details>summary .section-title{display:inline-flex;width:calc(100% - 24px);vertical-align:middle}.sub,.muted{color:var(--muted)}.tag,.pill{display:inline-block;border:1px solid #35506d;border-radius:999px;padding:5px 10px;font-size:12px;color:#b8cbe2}.pill{border:0;background:#20334b;padding:3px 8px}
 .controls,.metrics,.grid,.risk-controls{display:grid;gap:12px}.controls{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:20px 0 12px}.risk-controls{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:12px}.panel,.metric{background:linear-gradient(150deg,#122239,#0c1728);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.metric small{display:block;color:var(--muted);margin-bottom:5px}.metric strong{font-size:clamp(19px,3vw,27px);overflow-wrap:anywhere}.metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:12px 0}.grid{grid-template-columns:minmax(0,2fr) minmax(290px,1fr);margin-top:12px}.signal{font-size:clamp(25px,4vw,40px);font-weight:900;letter-spacing:-1px}.signal.buy{color:var(--green)}.signal.sell{color:var(--red)}.signal.wait{color:var(--gold)}
 select,input,button{width:100%;padding:11px 12px;border:1px solid #38506b;border-radius:10px;background:#0b1728;color:#edf5ff;font:inherit}button{cursor:pointer;background:#173c5b;font-weight:700}button:hover{filter:brightness(1.2)}button:disabled{opacity:.6;cursor:wait}label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}#chart{height:520px;min-height:360px;width:100%;overflow:hidden}
 .status{padding:10px 12px;border-radius:10px;background:#172b42;color:#c8d9ee;margin:12px 0}.status.error{color:#ffb4bd;background:#381c2a}.status.ok{color:#91f4d3;background:#10352f}
@@ -19,7 +19,7 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
 </head>
 <body><main>
 <header class="top">
- <div><div class="brand">◈ Rahasampo Radar</div><div class="sub">Live-markkinasignaalit · Binance Spot -data · Ei automaattisia kauppoja</div><div class="sub" style="font-size:12px;margin-top:4px">Tämä työkalu antaa teknisiä signaaleja eikä takaa tuottoa. Se ei lähetä kauppoja. Spot-käytössä voi ostaa tai myydä vain omistamaansa omaisuutta. Voittotodennäköisyyttä ei arvioida.</div></div>
+ <div><h1 class="brand">◈ Rahasampo Radar</h1><div class="sub">Live-markkinasignaalit · Binance Spot -data · Ei automaattisia kauppoja</div><div class="sub" style="font-size:12px;margin-top:4px">Tämä työkalu antaa teknisiä signaaleja eikä takaa tuottoa. Se ei lähetä kauppoja. Spot-käytössä voi ostaa tai myydä vain omistamaansa omaisuutta. Voittotodennäköisyyttä ei arvioida.</div></div>
  <span class="tag">BINANCE SPOT DATA · EI AUTOMAATTISIA TOIMEKSIANTOJA</span>
 </header>
 <div class="controls">
@@ -30,7 +30,7 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
  <div style="display:flex;align-items:end"><button id="update">↻ Päivitä markkina</button></div>
 </div>
 <section class="panel">
- <div class="section-title"><strong>Riskiasetukset (vain laskentaa varten)</strong><span class="pill">Spot, ei vipua</span></div>
+ <div class="section-title"><h2>Riskiasetukset (vain laskentaa varten)</h2><span class="pill">Spot, ei vipua</span></div>
  <div class="risk-controls">
   <div><label for="capital">Tilin arvo / pääoma (USDT)</label><input id="capital" type="number" value="1000" min="0" max="100000000" step="100"></div>
   <div><label for="riskPct">Enimmäisriski / kauppa</label><select id="riskPct"><option value="0.25">0,25 %</option><option value="0.5" selected>0,50 %</option><option value="0.75">0,75 %</option><option value="1">1,00 %</option></select></div>
@@ -40,7 +40,8 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
  </div>
 </section>
 <section class="panel" id="etoroPanel" style="margin:12px 0">
- <div class="section-title"><div><strong>eToro — erillinen read-only-tietolähde</strong><div class="sub">Markkinahinnat, julkinen sosiaalinen syöte ja CopyTrader-sijoittajatiedot. Ei vaikuta Binance-signaaliin.</div></div><span id="etoroState" class="pill">EI YHDISTETTY</span></div>
+ <details id="etoroDetails">
+ <summary><span class="section-title"><span><h2 style="display:inline">eToro — erillinen read-only-tietolähde</h2><span class="sub" style="display:block">Markkinahinnat, julkinen sosiaalinen syöte ja CopyTrader-sijoittajatiedot. Ei vaikuta Binance-signaaliin. Avaa paneeli napsauttamalla.</span></span><span id="etoroState" class="pill">EI YHDISTETTY</span></span></summary>
  <div class="controls">
   <div><label for="etoroSearchQuery">Instrumentin symboli / haku</label><input id="etoroSearchQuery" value="BTC" maxlength="80"></div>
   <div style="display:flex;align-items:end"><button id="etoroSearchButton">Etsi eToro-instrumentti</button></div>
@@ -51,46 +52,47 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
   <div style="display:flex;align-items:end"><button id="etoroInvestorButton">Hae profiili ja kopioijatilastot</button></div>
   <div style="display:flex;align-items:end"><button id="etoroRankingButton">Hae PI-ranking</button></div>
  </div>
- <div id="etoroStatus" class="status">eToro on erillinen tietolähde. Palvelinpuolen Read-only-avaimet tarvitaan.</div>
+ <div id="etoroStatus" class="status" role="status">eToro on erillinen tietolähde. Palvelinpuolen Read-only-avaimet tarvitaan.</div>
  <pre id="etoroOutput" style="white-space:pre-wrap;overflow:auto;max-height:420px;background:#081321;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0">Ei vielä eToro-dataa.</pre>
+ </details>
 </section>
-<div id="status" class="status">Yhdistetään markkinadataan…</div>
+<div id="status" class="status" role="status" aria-live="polite">Yhdistetään markkinadataan…</div>
 <section class="metrics">
  <div class="metric"><small>Viimeisin markkinahinta (USDT)</small><strong id="price">—</strong></div>
  <div class="metric"><small>24 h muutos</small><strong id="change">—</strong></div>
  <div class="metric"><small>RSI (14)</small><strong id="rsi">—</strong></div>
  <div class="metric"><small>ADX (trendin vahvuus)</small><strong id="adx">—</strong></div>
  <div class="metric"><small>Spread / osto–myyntihajonta</small><strong id="spread">—</strong></div>
- <div class="metric"><small>Tekninen päätös</small><strong id="signal" class="signal wait">ODOTA</strong></div>
+ <div class="metric"><small>Tekninen päätös</small><strong id="signal" class="signal wait" aria-live="polite" aria-atomic="true">ODOTA</strong></div>
 </section>
 <div class="grid">
  <section class="panel">
-  <div class="section-title"><div><strong>Hintakaavio</strong><div class="sub">Sulkeutuneet kynttilät · EMA 9 / 21 / 50 / 200</div></div><span id="timestamp" class="pill">—</span></div>
+  <div class="section-title"><div><h2>Hintakaavio</h2><div class="sub">Sulkeutuneet kynttilät · EMA 9 / 21 / 50 / 200</div></div><span id="timestamp" class="pill">—</span></div>
   <div id="chart"></div>
   <div class="sub">Kaavio näyttää valitun aikavälin. Analyysi vertaa myös kahta suurempaa aikaväliä.</div>
  </section>
  <aside class="panel">
-  <div class="section-title"><h3 style="margin:0">Signaalin arvio</h3><span id="passed" class="pill">Ehdot —</span></div>
+  <div class="section-title"><h2>Signaalin arvio</h3><span id="passed" class="pill">Ehdot —</span></div>
   <p id="summary" class="sub">Odotetaan dataa.</p>
   <div class="divider"></div>
-  <h3>Moniaikavälivahvistus</h3><p class="sub">Kaikki aikavälit päivitetty samasta datasta klo <span id="snapshotTime">—</span>.</p><div id="timeframes" class="sub">Odotetaan dataa.</div>
+  <h2>Moniaikavälivahvistus</h2><p class="sub">Kaikki aikavälit päivitetty samasta datasta klo <span id="snapshotTime">—</span>.</p><div id="timeframes" class="sub">Odotetaan dataa.</div>
   <div class="divider"></div>
-  <h3>Tärkeät hintatasot</h3><div id="levels" class="sub">Ei vielä saatavilla.</div>
+  <h2>Tärkeät hintatasot</h2><div id="levels" class="sub">Ei vielä saatavilla.</div>
  </aside>
 </div>
 <div class="grid">
  <section class="panel">
-  <div class="section-title"><h3 style="margin:0">Signaalin tarkistuslista</h3><span class="pill">Tekniset ehdot</span></div>
+  <div class="section-title"><h2>Signaalin tarkistuslista</h3><span class="pill">Tekniset ehdot</span></div>
   <div id="checklist" class="sub">Odotetaan dataa.</div>
  </section>
  <section class="panel">
-  <h3 style="margin-top:0">Riskilaskelma — vain kun signaali vahvistuu</h3>
+  <h2>Riskilaskelma — vain kun signaali vahvistuu</h3>
   <div id="riskPlan" class="sub">ODOTA-signaalissa positiota ei ehdoteta.</div>
   <p id="riskExampleNote" class="sub" style="font-size:12px" hidden>Esimerkkilaskelma käyttää ATR-pohjaista stop-lossia, annettuja kulu- ja lipsuma-arvioita sekä tavoitetta. Todellinen täyttöhinta voi poiketa. Stop-loss ei takaa tappion rajaamista.</p>
  </section>
 </div>
 <section class="panel" style="margin-top:12px">
- <div class="section-title"><div><h3 style="margin:0">Historiallinen strategiakoe (ei todiste kannattavuudesta)</h3><div class="sub" id="backtestScope">Valittu aikaväli · historiallinen aineisto sivutetaan Binance API:sta · kulut, lipsuma ja spread huomioidaan</div></div><button id="backtestRun" style="width:auto">Aja historiatesti</button></div>
+ <div class="section-title"><div><h2>Historiallinen strategiakoe (ei todiste kannattavuudesta)</h3><div class="sub" id="backtestScope">Valittu aikaväli · historiallinen aineisto sivutetaan Binance API:sta · kulut, lipsuma ja spread huomioidaan</div></div><button id="backtestRun" style="width:auto">Aja historiatesti</button></div>
  <div class="metrics">
   <div class="metric"><small>Kauppoja kokeessa</small><strong id="btTrades">—</strong></div>
   <div class="metric"><small>Voittavien osuus</small><strong id="btWin">—</strong></div>
@@ -99,18 +101,27 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
   <div class="metric"><small>Suurin lasku huipusta</small><strong id="btDd">—</strong></div>
   <div class="metric"><small>Voitto/tappio-suhde</small><strong id="btPf">—</strong></div>
  </div>
- <div id="btWarning" class="status">Historiatestiä ei ole vielä ajettu. Käynnistä testi; liian pieni kauppamäärä merkitään epäluotettavaksi.</div><div id="backtestNote" class="sub">Testi käyttää valittua aikaväliä ja samaa kaupankäyntilogiikkaa kuin live-analyysi. Historiallinen spread on arvio, ei toteutunut order book -data.</div>
- <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Pari</th><th>Kynttilöitä</th><th>Kauppoja (koko historia)</th><th>OOS-kauppoja</th><th>OOS voitto-%</th><th>OOS nettotulos</th><th>OOS max. lasku</th><th>OOS voitto/tappiosuhde</th><th>OOS-arvio</th></tr></thead><tbody id="btCompareRows"><tr><td colspan="9">Historiatestiä ei ole vielä ajettu.</td></tr></tbody></table></div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Avattu (UTC)</th><th>Suljettu (UTC)</th><th>Sisääntulo</th><th>Ulosmeno</th><th>Tulos</th><th>Miksi suljettiin</th></tr></thead><tbody id="btRows"><tr><td colspan="6">Ei vielä tuloksia.</td></tr></tbody></table></div>
+ <div id="btWarning" class="status" role="status">Historiatestiä ei ole vielä ajettu. Käynnistä testi; liian pieni kauppamäärä merkitään epäluotettavaksi.</div><div id="backtestNote" class="sub">Testi käyttää valittua aikaväliä ja samaa kaupankäyntilogiikkaa kuin live-analyysi. Historiallinen spread on arvio, ei toteutunut order book -data.</div>
+ <div class="table-wrap" style="margin-top:12px"><table><caption>Historiatestin vertailu: koko historia ja erillinen OOS-jakso (viimeiset 30 %)</caption><thead><tr><th scope="col">Pari</th><th scope="col">Kynttilöitä</th><th scope="col">Kauppoja (koko historia)</th><th scope="col">OOS-kauppoja</th><th scope="col">OOS voitto-%</th><th scope="col">OOS nettotulos</th><th scope="col">OOS max. lasku</th><th scope="col">OOS voitto/tappiosuhde</th><th scope="col">OOS-arvio</th></tr></thead><tbody id="btCompareRows"><tr><td colspan="9">Historiatestiä ei ole vielä ajettu.</td></tr></tbody></table></div><div class="table-wrap" style="margin-top:12px"><table><caption>Historiatestin viimeisimmät kaupat</caption><thead><tr><th scope="col">Avattu (UTC)</th><th scope="col">Suljettu (UTC)</th><th scope="col">Sisääntulo</th><th scope="col">Ulosmeno</th><th scope="col">Tulos</th><th scope="col">Miksi suljettiin</th></tr></thead><tbody id="btRows"><tr><td colspan="6">Ei vielä tuloksia.</td></tr></tbody></table></div>
 </section>
 <div class="disclaimer"><strong>Tärkeä riskirajaus.</strong> Mikään tekninen analyysi ei pysty takaamaan turvallista osto- tai myyntikäskyä. Tämä työkalu ei käytä oikeaa tekoälyennustetta, ei lähetä toimeksiantoja eikä shorttaa. <strong>MYY</strong> tarkoittaa spot-käytössä hallussa olevan omaisuuden vähentämistä tai uusien ostojen välttämistä, ei lainalla myymistä. Live-signaali pidätetään, jos data on vanhaa, spread suuri, trendi epäselvä tai vahvistukset puuttuvat.</div>
 <div class="foot">Markkinadata: Binance Spot API (julkinen). Hinnat USDT:nä. Kulut, verot, täyttöhinnat ja pörssin saatavuus vaikuttavat tulokseen. Historiallinen tulos ei ennusta tulevaa. Tämä ei ole sijoitusneuvo.</div>
 </main>
 <script src="./number-format.js"></script>
 <script src="./trading-engine.js"></script>
+<script src="./live-signal-guards.js"></script>
+<script src="./live-dashboard.js"></script>
 <script>
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id);}, timer=null, busy=false, refreshToken=0;
+/* Single-owner contract: when the live layer loaded (it is included before
+   this script and sets the flag synchronously), it owns the signal,
+   metrics, checklist, levels, risk plan, chart and status line. This
+   inline script then only runs the historical backtest. If the live layer
+   failed to load, load() below remains the fallback dashboard. */
+function liveOwnsDashboard(){return window.__rahasampoLiveOwner===true;}
+var marketBackoffUntil=0, inFlightJson=new Map();
 var periods=["1m","3m","5m","15m","1h","4h","1d","3d","1w"];
 function fmt(n,d){return window.RahasampoFormat.number(n,d===undefined?2:d);}
 function fmtPrice(n){return window.RahasampoFormat.price(n);}
@@ -119,7 +130,17 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&am
 function status(msg,type){$("status").className="status "+(type||"");$("status").textContent=msg;}
 function options(){return {capital:Math.max(0,Number($("capital").value)||0),riskPct:Number($("riskPct").value),maxExposurePct:Number($("exposurePct").value),feePct:Math.max(0,Number($("feePct").value)||0),slippagePct:Math.max(0,Number($("slippagePct").value)||0)};}
 function nextHigher(iv){var i=periods.indexOf(iv);return [periods[Math.min(i+1,periods.length-1)],periods[Math.min(i+2,periods.length-1)]];}
-async function fetchJson(path){
+function fetchJson(path){
+ var existing=inFlightJson.get(path);
+ if(existing)return existing;
+ var promise=fetchJsonOnce(path);
+ inFlightJson.set(path,promise);
+ var cleanup=function(){if(inFlightJson.get(path)===promise)inFlightJson.delete(path);};
+ promise.then(cleanup,cleanup);
+ return promise;
+}
+async function fetchJsonOnce(path){
+ if(Date.now()<marketBackoffUntil)throw new Error("Markkinadatan raja täynnä (429). Odota "+Math.ceil((marketBackoffUntil-Date.now())/1000)+" s ennen uutta hakua.");
  var parsed;
  try{parsed=new URL(path,window.location.origin);}catch(e){throw new Error("Markkinapyyntö oli virheellinen.");}
  var pathname=parsed.pathname, endpoint=pathname==="/api/v3/klines"?"klines":pathname==="/api/v3/ticker/24hr"?"ticker24hr":pathname==="/api/v3/ticker/bookTicker"?"bookTicker":null;
@@ -134,6 +155,13 @@ async function fetchJson(path){
    if(timeout)clearTimeout(timeout);
    var body=await proxy.json();
    if(proxy.ok)return body;
+   if(proxy.status===429){
+    var retrySecs=body&&Number(body.retryAfterSeconds)>0?Number(body.retryAfterSeconds):5;
+    marketBackoffUntil=Date.now()+Math.min(60,Math.max(1,retrySecs))*1000;
+    /* Do not fall through to the direct Binance hosts: the limit is
+       IP-based and bypassing the proxy would only extend it. */
+    throw new Error("Markkinadatan raja täynnä (429). Odota "+retrySecs+" s ennen uutta hakua.");
+   }
    proxyError=new Error(body&&body.error?body.error:"Vercelin markkinadatavälitys vastasi HTTP "+proxy.status+".");
    last=proxyError;
   }catch(e){if(timeout)clearTimeout(timeout);proxyError=e;last=e;}
@@ -145,6 +173,7 @@ async function fetchJson(path){
   try{
    var res=await fetch(hosts[i]+path,{cache:"no-store",signal:controller2?controller2.signal:undefined});
    if(timeout2)clearTimeout(timeout2);
+   if(res.status===429||res.status===418){marketBackoffUntil=Date.now()+5000;throw new Error("Markkinadatan raja täynnä (429). Odota 5 s ennen uutta hakua.");}
    if(!res.ok){last=new Error("Markkinalähde vastasi HTTP "+res.status+".");continue;}
    return await res.json();
   }catch(e){if(timeout2)clearTimeout(timeout2);last=e;}
@@ -271,7 +300,8 @@ async function runHistoricalBacktest(){
  }finally{button.disabled=false;}
 }
 function renderNativeCandleChart(series,signal,symbol,chartCount,renderError){
- var width=960,height=360,left=18,right=78,top=36,bottom=34;
+ var chartEl=$("chart"),containerW=chartEl&&chartEl.clientWidth?chartEl.clientWidth:960;
+ var width=Math.max(340,Math.min(960,containerW)),height=width<620?340:360,left=14,right=width<620?64:78,top=36,bottom=34,axisFont=width<620?12:11;
  var limit=Math.max(2,Math.min(1000,Number(chartCount)||120));
  var d=(Array.isArray(series)?series:[]).slice(-limit).filter(function(b){
   return b&&[b.time,b.open,b.high,b.low,b.close].every(function(v){return v!==null&&v!==undefined&&Number.isFinite(Number(v));})&&Number(b.high)>0&&Number(b.low)>0;
@@ -299,7 +329,7 @@ function renderNativeCandleChart(series,signal,symbol,chartCount,renderError){
  for(var g=0;g<=5;g++){
   var gy=top+plotH*g/5,price=max-(max-min)*g/5;
   out.push('<line x1="',left,'" y1="',gy.toFixed(2),'" x2="',width-right+5,'" y2="',gy.toFixed(2),'" stroke="#263750" stroke-width="1"/>');
-  out.push('<text x="',width-right+10,'" y="',(gy+4).toFixed(2),'" fill="#a8bdd7" font-size="11">',escSvg(num(price)),'</text>');
+  out.push('<text x="',width-right+6,'" y="',(gy+4).toFixed(2),'" fill="#a8bdd7" font-size="',axisFont,'">',escSvg(num(price)),'</text>');
  }
  out.push('<text x="',left,'" y="19" fill="#dce9fa" font-size="13" font-weight="600">',escSvg(String(symbol).replace(/[^A-Z0-9]/gi,"")),' · SVG-varakaavio · ',d.length,' kynttilää</text>');
  d.forEach(function(b,i){
@@ -323,7 +353,7 @@ function renderNativeCandleChart(series,signal,symbol,chartCount,renderError){
  }
  [0,Math.floor((d.length-1)/2),d.length-1].forEach(function(i){
   var date=new Date(Number(d[i].time)),label=Number.isNaN(date.getTime())?"":date.toLocaleString("fi-FI",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
-  out.push('<text x="',x(i).toFixed(2),'" y="',height-10,'" text-anchor="middle" fill="#a8bdd7" font-size="11">',escSvg(label),'</text>');
+  out.push('<text x="',x(i).toFixed(2),'" y="',height-10,'" text-anchor="middle" fill="#a8bdd7" font-size="',axisFont,'">',escSvg(label),'</text>');
  });
  out.push('<g font-size="11" fill="#dce9fa">');
  var lx=left;
@@ -383,18 +413,19 @@ function renderChart(series,signal,symbol,chartCount){
  }
 }
 async function load(){
+ if(liveOwnsDashboard())return;
  if(busy)return;busy=true;var myToken=++refreshToken;$("update").disabled=true;status("Haetaan sulkeutuneita kynttilöitä, suurempia aikavälejä ja spot-hintaa…");
  try{
   var symbol=$("symbol").value,iv=$("interval").value,opts=options();
   var paths=[
    getBars(symbol,iv,500),
-   getBars(symbol,"1h",300),
-   getBars(symbol,"4h",300),
-   getBars(symbol,"1d",300),
+   getBars(symbol,"1h",500),
+   getBars(symbol,"4h",500),
+   getBars(symbol,"1d",500),
    fetchJson("/api/v3/ticker/24hr?symbol="+symbol),
    fetchJson("/api/v3/ticker/bookTicker?symbol="+symbol)
   ];
-  var data=await Promise.all(paths);if(myToken!==refreshToken)return;
+  var data=await Promise.all(paths);if(myToken!==refreshToken||liveOwnsDashboard())return;
   var main=data[0],snapshotCloseTime=main[main.length-1].closeTime;
   var higherBars=data.slice(1,4).map(function(series){return series.filter(function(bar){return bar.closeTime<=snapshotCloseTime;});});
   var higher=higherBars.map(function(series){return TradingEngine.analyzeSeries(series);});
@@ -426,6 +457,7 @@ async function load(){
   $("timestamp").textContent="Kynttilä sulkeutui "+new Date(latest.closeTime).toLocaleString("fi-FI");
   status("Julkinen Binance Spot -data saatu. "+main.length+" sulkeutunutta kynttilää; signaali laskettiin ilman keskeneräistä kynttilää."+(chartOk?"":" Kaavio ei ole käytettävissä, koska Plotly ei latautunut."),chartOk?"ok":"error");
  }catch(e){
+  if(liveOwnsDashboard())return;
   status("Analyysi keskeytettiin: "+(e&&e.message?e.message:"tuntematon virhe")+". Vanhentunutta dataa ei käytetä uuteen signaaliin.","error");
   $("signal").textContent="ODOTA";$("signal").className="signal wait";
   $("summary").textContent="Uutta signaalia ei muodostettu datan tai laskennan virheen vuoksi.";
@@ -439,16 +471,14 @@ async function load(){
   $("riskPlan").innerHTML='<div class="signal wait">ODOTA</div><p>Markkinadataa ei voitu vahvistaa. Aiempi riskisuunnitelma on poistettu käytöstä; älä tee päätöstä vanhojen arvojen perusteella.</p>';
  }finally{busy=false;$("update").disabled=false;}
 }
-function setTimer(){if(timer)clearInterval(timer);var secs=Number($("refresh").value);if(secs)timer=setInterval(load,secs*1000);}
+function setTimer(){if(timer)clearInterval(timer);if(liveOwnsDashboard())return;var secs=Number($("refresh").value);if(secs)timer=setInterval(load,secs*1000);}
 $("update").addEventListener("click",load);
 $("backtestRun").addEventListener("click",runHistoricalBacktest);
 ["symbol","interval","chartCount","capital","riskPct","exposurePct","feePct","slippagePct"].forEach(function(id){$(id).addEventListener("change",function(){if(id==="symbol"||id==="interval"||id==="capital"||id==="riskPct"||id==="exposurePct"||id==="feePct"||id==="slippagePct")load();});});
 $("refresh").addEventListener("change",function(){setTimer();});
-window.addEventListener("resize",function(){if(window.Plotly)Plotly.Plots.resize($("chart"));});
+window.addEventListener("resize",function(){if(!liveOwnsDashboard()&&window.Plotly)Plotly.Plots.resize($("chart"));});
 setTimer();load(); /* Historiatesti ajetaan vain napista: automaattiajo latasi >100 API-pyyntoa joka sivulatauksella. */
 })();
 </script>
 <script src="./etoro-panel.js" defer></script>
-<script src="./live-signal-guards.js"></script>
-<script src="./live-dashboard.js"></script>
 </body></html>

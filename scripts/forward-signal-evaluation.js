@@ -195,7 +195,7 @@ async function run(dataDir) {
   for (const symbol of SYMBOLS) {
     try {
       const [one, four, day, market] = await Promise.all([
-        getBars(symbol, "1h", 1000), getBars(symbol, "4h", 300), getBars(symbol, "1d", 300), getMarket(symbol)
+        getBars(symbol, "1h", 500), getBars(symbol, "4h", 500), getBars(symbol, "1d", 500), getMarket(symbol)
       ]);
       const signalObservedAt = new Date().toISOString();
       const evaluationNowMs = Date.now();

@@ -361,30 +361,104 @@ function parseWebSocketRateUpdates(input, now = Date.now(), maxAgeMs = DEFAULT_M
 }
 
 // Local-only long Spot-style paper ledger. SELL can only close an existing BUY.
+//
+// Cash accounting (paper only; this module never places real orders):
+// - initialCash defaults to 1000, matching scripts/paper-trading-cycle.js.
+//   Opening reserves notional + entry fee from cash; closing returns exit
+//   notional - exit fee. A BUY whose total cost exceeds available cash is
+//   rejected, so paper exposure can never be funded from thin air.
+// - feeRate defaults to 0.001 (0.10% per side, the canonical COST_DEFAULTS
+//   feePct in public/trading-engine.js). The previous default of 0 silently
+//   flattered paper results. An explicit feeRate (including 0) is honoured
+//   as a deliberate modelling choice and exposed in the snapshot; a stored
+//   feeRate is reused on restore unless explicitly overridden.
+// - The entry spread gate defaults to the canonical 0.15% (midpoint-based,
+//   as in trading-engine). Instruments with legitimately wider spreads need
+//   an explicit maxSpreadPct. Exits keep a wider sanity bound (default 5%,
+//   the old gate) so a wide spread cannot trap an open position: the exit
+//   already fills at bid, so closing pays the spread instead of avoiding it.
+// - Per-trade notional is capped at maxExposurePct (default 25, the
+//   canonical maxExposurePct) of equity-at-cost, and optionally at an
+//   absolute maxNotionalPerTrade. Total open exposure is capped at
+//   maxTotalExposurePct (default 100) of equity-at-cost; the cash
+//   constraint usually binds first.
+// - Snapshot equity is valued at entry cost (cash + open notional), not
+//   marked to market, because a snapshot carries no quotes. It therefore
+//   equals initialCash + realizedPnl - open entry fees (equityBasis).
+// - Legacy snapshots without cash fields migrate by deriving cash from
+//   initialCash + realizedPnl - open cost. If legacy positions cost more
+//   than the (default or supplied) initialCash, cash goes negative rather
+//   than fabricating funds; new opens stay blocked until closes restore a
+//   sufficient balance. Closed-trade PnL fields are always recomputed from
+//   prices/units/fees on restore, never trusted as stored.
+const PAPER_LEDGER_DEFAULTS = Object.freeze({
+  initialCash: 1000,
+  feeRate: 0.001,
+  maxSpreadPct: 0.15,
+  maxExitSpreadPct: 5,
+  maxExposurePct: 25,
+  maxTotalExposurePct: 100
+});
+const CASH_EPSILON = 1e-9;
+
 function createPaperLedger(options = {}) {
   const positions = new Map();
   const trades = [];
-  const feeRate = options.feeRate == null ? 0 : Number(options.feeRate);
+  const initial = options.initialSnapshot;
+  const stored = initial && typeof initial === "object" ? initial : {};
+  // initialCash is a historical fact once stored; a conflicting explicit
+  // value is a configuration error, not a silent rebase of the account.
+  if (options.initialCash != null && stored.initialCash != null &&
+      Number(options.initialCash) !== Number(stored.initialCash)) {
+    throw new RangeError("initialCash does not match the stored eToro paper ledger; refusing to rebase cash.");
+  }
+  const initialCash = Number(options.initialCash ?? stored.initialCash ?? PAPER_LEDGER_DEFAULTS.initialCash);
+  const feeRate = Number(options.feeRate ?? stored.feeRate ?? PAPER_LEDGER_DEFAULTS.feeRate);
   const maxQuoteAgeMs = options.maxQuoteAgeMs == null ? DEFAULT_MAX_AGE_MS : Number(options.maxQuoteAgeMs);
+  const maxSpreadPct = Number(options.maxSpreadPct ?? PAPER_LEDGER_DEFAULTS.maxSpreadPct);
+  const maxExitSpreadPct = Number(options.maxExitSpreadPct ?? PAPER_LEDGER_DEFAULTS.maxExitSpreadPct);
+  const maxExposurePct = Number(options.maxExposurePct ?? PAPER_LEDGER_DEFAULTS.maxExposurePct);
+  const maxTotalExposurePct = Number(options.maxTotalExposurePct ?? PAPER_LEDGER_DEFAULTS.maxTotalExposurePct);
+  const maxNotionalPerTrade = options.maxNotionalPerTrade == null ? null : Number(options.maxNotionalPerTrade);
+  if (!Number.isFinite(initialCash) || initialCash <= 0) throw new RangeError("Invalid paper initial cash.");
   if (!Number.isFinite(feeRate) || feeRate < 0 || feeRate > 0.1) throw new RangeError("Invalid paper fee rate.");
   if (!Number.isFinite(maxQuoteAgeMs) || maxQuoteAgeMs < 0) throw new RangeError("Invalid paper quote age limit.");
+  if (!Number.isFinite(maxSpreadPct) || maxSpreadPct < 0 || maxSpreadPct > 100) throw new RangeError("Invalid paper entry spread limit.");
+  if (!Number.isFinite(maxExitSpreadPct) || maxExitSpreadPct < 0 || maxExitSpreadPct > 100) throw new RangeError("Invalid paper exit spread limit.");
+  if (!Number.isFinite(maxExposurePct) || maxExposurePct <= 0 || maxExposurePct > 100) throw new RangeError("Invalid paper per-trade exposure limit.");
+  if (!Number.isFinite(maxTotalExposurePct) || maxTotalExposurePct <= 0 || maxTotalExposurePct > 100) throw new RangeError("Invalid paper total exposure limit.");
+  if (maxNotionalPerTrade !== null && (!Number.isFinite(maxNotionalPerTrade) || maxNotionalPerTrade <= 0)) {
+    throw new RangeError("Invalid paper per-trade notional limit.");
+  }
+  let cash = initialCash;
+  let realizedPnl = 0;
 
-  function validPaperQuote(quote, at, instrumentId) {
+  function validPaperQuote(quote, at, instrumentId, spreadLimitPct) {
     const timestamp = quote && Number(quote.timestamp);
+    const bid = Number(quote && quote.bid), ask = Number(quote && quote.ask);
+    const spreadPct = bid > 0 && ask >= bid ? ((ask - bid) / ((ask + bid) / 2)) * 100 : Infinity;
     return Boolean(quote && quote.source === "ETORO" &&
       Number(quote.instrumentId) === Number(instrumentId) &&
-      Number.isFinite(Number(quote.bid)) && Number.isFinite(Number(quote.ask)) &&
-      Number(quote.bid) > 0 && Number(quote.ask) >= Number(quote.bid) &&
-      Number(quote.ask) / Number(quote.bid) - 1 <= 0.05 &&
+      Number.isFinite(bid) && Number.isFinite(ask) &&
+      bid > 0 && ask >= bid && spreadPct <= spreadLimitPct &&
       Number.isFinite(timestamp) && timestamp <= at && at - timestamp <= maxQuoteAgeMs);
   }
 
-  const initial = options.initialSnapshot;
+  function openExposure() {
+    let total = 0;
+    for (const position of positions.values()) total += position.notional;
+    return total;
+  }
+  // Equity valued at entry cost; see equityBasis note above.
+  function equityAtCost() { return cash + openExposure(); }
+  function money(value) { return Math.round(value * 100) / 100; }
+
   if (initial !== undefined) {
     if (!initial || initial.execution !== "LOCAL_PAPER_ONLY" ||
         !Array.isArray(initial.openPositions) || !Array.isArray(initial.closedTrades)) {
       throw new TypeError("Invalid eToro paper ledger snapshot; refusing to restore.");
     }
+    let openCost = 0; // notional + entry fee reserved from cash by open positions
     for (const p of initial.openPositions) {
       if (!p || !Number.isSafeInteger(Number(p.instrumentId)) || Number(p.instrumentId) <= 0 ||
           p.action !== "BUY" || !Number.isFinite(Number(p.units)) || !(Number(p.units) > 0) ||
@@ -395,8 +469,11 @@ function createPaperLedger(options = {}) {
       }
       const key = String(Number(p.instrumentId));
       if (positions.has(key)) throw new TypeError("Duplicate position in eToro paper snapshot.");
+      const notional = Number(p.entryPrice) * Number(p.units);
+      if (!Number.isFinite(notional)) throw new TypeError("Invalid open position notional in eToro paper snapshot.");
       positions.set(key, { ...p, instrumentId: key, units: Number(p.units), entryPrice: Number(p.entryPrice),
-        entryFee: Number(p.entryFee), openedAt: Number(p.openedAt) });
+        notional, entryFee: Number(p.entryFee), openedAt: Number(p.openedAt) });
+      openCost += notional + Number(p.entryFee);
     }
     for (const t of initial.closedTrades) {
       if (!t || !Number.isSafeInteger(Number(t.instrumentId)) || Number(t.instrumentId) <= 0 ||
@@ -404,17 +481,46 @@ function createPaperLedger(options = {}) {
           !Number.isFinite(Number(t.units)) || !(Number(t.units) > 0) ||
           !Number.isFinite(Number(t.entryPrice)) || !(Number(t.entryPrice) > 0) ||
           !Number.isFinite(Number(t.exitPrice)) || !(Number(t.exitPrice) > 0) ||
+          !Number.isFinite(Number(t.entryFee)) || Number(t.entryFee) < 0 ||
+          !Number.isFinite(Number(t.exitFee)) || Number(t.exitFee) < 0 ||
           !Number.isFinite(Number(t.openedAt)) || !Number.isFinite(Number(t.closedAt)) ||
-          Number(t.closedAt) < Number(t.openedAt) || !Number.isFinite(Number(t.netPnl))) {
+          Number(t.closedAt) < Number(t.openedAt)) {
         throw new TypeError("Invalid closed trade in eToro paper snapshot.");
       }
-      trades.push({ ...t });
+      // Recompute PnL from prices, units and fees; stored grossPnl/fees/
+      // netPnl are never trusted, so a tampered or stale value cannot
+      // inflate the restored cash balance.
+      const units = Number(t.units), entryPrice = Number(t.entryPrice), exitPrice = Number(t.exitPrice);
+      const entryFee = Number(t.entryFee), exitFee = Number(t.exitFee);
+      const grossPnl = (exitPrice - entryPrice) * units;
+      const fees = entryFee + exitFee;
+      const netPnl = grossPnl - fees;
+      if (![grossPnl, fees, netPnl].every(Number.isFinite)) {
+        throw new TypeError("Invalid closed trade PnL in eToro paper snapshot.");
+      }
+      trades.push({ ...t, instrumentId: String(Number(t.instrumentId)), units, entryPrice, exitPrice,
+        notional: entryPrice * units, exitNotional: exitPrice * units,
+        entryFee, exitFee, fees, grossPnl, netPnl,
+        openedAt: Number(t.openedAt), closedAt: Number(t.closedAt) });
+      realizedPnl += netPnl;
     }
+    const derivedCash = initialCash + realizedPnl - openCost;
+    if (initial.cash != null) {
+      const storedCash = Number(initial.cash);
+      const tolerance = 1e-6 * Math.max(1, Math.abs(derivedCash));
+      if (!Number.isFinite(storedCash) || Math.abs(storedCash - derivedCash) > tolerance) {
+        throw new TypeError("Stored cash is inconsistent with eToro paper positions and trades; refusing to restore.");
+      }
+    }
+    // Legacy snapshots have no cash field: derivedCash is the migration.
+    // It may be negative for oversized legacy positions (see header note).
+    cash = derivedCash;
   }
 
   function open(signal, quote, units, at = Date.now()) {
     if (!signal || signal.action !== "BUY" || !Number.isFinite(at) ||
-        !validPaperQuote(quote, at, signal.instrumentId) || !Number.isFinite(Number(units)) || Number(units) <= 0) {
+        !validPaperQuote(quote, at, signal.instrumentId, maxSpreadPct) ||
+        !Number.isFinite(Number(units)) || Number(units) <= 0) {
       throw new Error("Only BUY paper entries with a fresh, valid eToro quote and positive units are allowed.");
     }
     const key = String(Number(signal.instrumentId));
@@ -424,33 +530,67 @@ function createPaperLedger(options = {}) {
     if (positions.has(key)) throw new Error("A paper position already exists for this instrument.");
     const entry = Number(quote.ask);
     const notional = entry * Number(units);
+    const entryFee = notional * feeRate;
+    const totalCost = notional + entryFee;
+    if (!Number.isFinite(notional) || !Number.isFinite(totalCost)) {
+      throw new Error("Paper BUY notional is not finite; refusing to open.");
+    }
+    if (totalCost > cash + CASH_EPSILON) {
+      throw new Error("Insufficient paper cash: BUY cost " + money(totalCost) +
+        " exceeds available cash " + money(cash) + ".");
+    }
+    const equity = equityAtCost();
+    const perTradeCap = Math.min(equity * maxExposurePct / 100,
+      maxNotionalPerTrade === null ? Infinity : maxNotionalPerTrade);
+    if (notional > perTradeCap + CASH_EPSILON) {
+      throw new Error("Paper BUY notional " + money(notional) +
+        " exceeds the per-trade limit " + money(perTradeCap) + ".");
+    }
+    const totalCap = equity * maxTotalExposurePct / 100;
+    if (openExposure() + notional > totalCap + CASH_EPSILON) {
+      throw new Error("Paper BUY would exceed the total exposure limit " + money(totalCap) + ".");
+    }
     const position = { instrumentId: key, action: "BUY", units: Number(units), entryPrice: entry,
-      entryFee: notional * feeRate, openedAt: at, source: "ETORO_PAPER" };
+      notional, entryFee, openedAt: at, source: "ETORO_PAPER" };
     positions.set(key, position);
+    cash -= totalCost;
     return { ...position };
   }
 
   function close(instrumentId, quote, at = Date.now()) {
     const key = String(Number(instrumentId)), position = positions.get(key);
-    if (!position || !Number.isFinite(at) || at < position.openedAt || !validPaperQuote(quote, at, instrumentId)) {
+    if (!position || !Number.isFinite(at) || at < position.openedAt ||
+        !validPaperQuote(quote, at, instrumentId, maxExitSpreadPct)) {
       throw new Error("Invalid paper close; matching BUY position and fresh, valid eToro quote required.");
     }
     const exit = Number(quote.bid);
+    const exitNotional = exit * position.units;
     const gross = (exit - position.entryPrice) * position.units;
-    const exitFee = exit * position.units * feeRate;
-    const trade = { ...position, exitPrice: exit, closedAt: at, exitFee,
-      fees: position.entryFee + exitFee, grossPnl: gross, netPnl: gross - position.entryFee - exitFee,
+    const exitFee = exitNotional * feeRate;
+    const netPnl = gross - position.entryFee - exitFee;
+    if (![exitNotional, gross, exitFee, netPnl].every(Number.isFinite)) {
+      throw new Error("Paper close proceeds are not finite; refusing to close.");
+    }
+    const trade = { ...position, exitPrice: exit, exitNotional, closedAt: at, exitFee,
+      fees: position.entryFee + exitFee, grossPnl: gross, netPnl,
       status: "CLOSED", source: "ETORO_PAPER" };
     positions.delete(key);
     trades.push(trade);
+    cash += exitNotional - exitFee;
+    realizedPnl += netPnl;
     return { ...trade };
   }
 
   return Object.freeze({
     open, close,
     snapshot() { return { openPositions: Array.from(positions.values()).map(p => ({ ...p })),
-      closedTrades: trades.map(t => ({ ...t })), execution: "LOCAL_PAPER_ONLY" }; }
+      closedTrades: trades.map(t => ({ ...t })),
+      initialCash, cash, realizedPnl, openExposure: openExposure(),
+      equity: equityAtCost(), equityBasis: "ENTRY_COST",
+      feeRate, maxSpreadPct, maxExitSpreadPct, maxExposurePct,
+      maxTotalExposurePct, maxNotionalPerTrade,
+      execution: "LOCAL_PAPER_ONLY" }; }
   });
 }
 
-module.exports = { API_BASE, WS_URL, DEFAULT_MAX_AGE_MS, normalizeRate, normalizeBidAskRate, normalizeCandle, createEtoroClient, createPaperLedger, safePath, createWebSocketAuthMessage, createWebSocketSubscribeMessage, createWebSocketUnsubscribeMessage, parseWebSocketMessage, parseWebSocketRateUpdates };
+module.exports = { API_BASE, WS_URL, DEFAULT_MAX_AGE_MS, PAPER_LEDGER_DEFAULTS, normalizeRate, normalizeBidAskRate, normalizeCandle, createEtoroClient, createPaperLedger, safePath, createWebSocketAuthMessage, createWebSocketSubscribeMessage, createWebSocketUnsubscribeMessage, parseWebSocketMessage, parseWebSocketRateUpdates };

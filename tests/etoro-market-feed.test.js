@@ -147,17 +147,145 @@ const client = createEtoroClient({
   await assert.rejects(() => socialClient.getInvestorRankings({ riskScoreMin: 11 }), /risk-score/);
   await assert.rejects(() => socialClient.searchUsers({ maxDailyRiskScoreMin: 11 }), /risk-score/);
   const ledger = createPaperLedger({ feeRate: 0.001 });
-  const quote = { source: "ETORO", instrumentId: 1001, bid: 99, ask: 101, timestamp: now - 500 };
+  const quote = { source: "ETORO", instrumentId: 1001, bid: 100.9, ask: 101, timestamp: now - 500 };
   const opened = ledger.open({ action: "BUY", instrumentId: 1001 }, quote, 2, now);
   assert.equal(opened.entryPrice, 101, "BUY enters at ask");
   assert.throws(() => ledger.open({ action: "SELL", instrumentId: 1002 }, quote, 2, now), /Only BUY/);
   assert.throws(() => ledger.open({ action: "BUY", instrumentId: 1002 }, quote, 2, now), /fresh, valid/);
-  const closed = ledger.close(1001, { source: "ETORO", instrumentId: 1001, bid: 103, ask: 104, timestamp: now + 500 }, now + 1000);
+  const closed = ledger.close(1001, { source: "ETORO", instrumentId: 1001, bid: 103, ask: 103.1, timestamp: now + 500 }, now + 1000);
   assert.equal(closed.exitPrice, 103, "BUY exits at bid");
   assert.ok(closed.netPnl < closed.grossPnl, "fees reduce paper PnL");
   assert.equal(ledger.snapshot().openPositions.length, 0);
   assert.equal(ledger.snapshot().closedTrades.length, 1);
   assert.equal(ledger.snapshot().execution, "LOCAL_PAPER_ONLY");
+
+  // Cash ledger: defaults, reservations, limits, migration, PnL recompute.
+  const near = (actual, expected, message) =>
+    assert.ok(Math.abs(actual - expected) < 1e-9, message + " (got " + actual + ", want " + expected + ")");
+  const tight = (instrumentId, bid, ask, timestamp) => ({ source: "ETORO", instrumentId, bid, ask, timestamp });
+
+  const cashLedger = createPaperLedger();
+  let snap = cashLedger.snapshot();
+  assert.equal(snap.initialCash, 1000, "default initialCash matches the paper cycle");
+  assert.equal(snap.cash, 1000);
+  assert.equal(snap.feeRate, 0.001, "default feeRate is the canonical 0.10% per side, not 0");
+  assert.equal(snap.maxSpreadPct, 0.15, "default entry spread gate is the canonical 0.15%");
+  assert.equal(snap.realizedPnl, 0);
+  assert.equal(snap.equity, 1000);
+  assert.equal(snap.equityBasis, "ENTRY_COST");
+
+  // A ~2% spread (the old 5% gate allowed it) is now rejected at entry,
+  // unless the caller explicitly opts into a wider gate.
+  assert.throws(() => cashLedger.open({ action: "BUY", instrumentId: 1001 },
+    tight(1001, 99, 101, now - 500), 1, now), /fresh, valid/, "wide entry spread must fail closed");
+  assert.equal(cashLedger.snapshot().cash, 1000, "rejected open must not reserve cash");
+  const wideOk = createPaperLedger({ maxSpreadPct: 5 });
+  wideOk.open({ action: "BUY", instrumentId: 1001 }, tight(1001, 99, 101, now - 500), 1, now);
+  assert.equal(wideOk.snapshot().openPositions.length, 1, "explicit wider spread gate is honoured");
+
+  const openedCash = cashLedger.open({ action: "BUY", instrumentId: 1001 },
+    tight(1001, 100.9, 101, now - 500), 2, now);
+  assert.equal(openedCash.notional, 202);
+  near(openedCash.entryFee, 0.202, "entry fee charged at default rate");
+  snap = cashLedger.snapshot();
+  near(snap.cash, 797.798, "open reserves notional + entry fee from cash");
+  near(snap.openExposure, 202, "open exposure is entry notional");
+  near(snap.equity, 999.798, "equity-at-cost = initialCash - open entry fee");
+
+  const closedCash = cashLedger.close(1001, tight(1001, 103, 103.1, now + 500), now + 1000);
+  near(closedCash.netPnl, 3.592, "net PnL after both fees");
+  snap = cashLedger.snapshot();
+  near(snap.cash, 1003.592, "close returns exit notional - exit fee to cash");
+  near(snap.realizedPnl, 3.592, "realized PnL accumulates net PnL");
+  near(snap.equity, snap.cash, "flat ledger equity equals cash");
+  assert.equal(snap.openExposure, 0);
+
+  // Insufficient cash blocks the open and leaves state untouched.
+  const poor = createPaperLedger({ initialCash: 150, maxExposurePct: 100 });
+  assert.throws(() => poor.open({ action: "BUY", instrumentId: 1001 },
+    tight(1001, 100.9, 101, now - 500), 2, now), /Insufficient paper cash/);
+  assert.equal(poor.snapshot().openPositions.length, 0);
+  assert.equal(poor.snapshot().cash, 150);
+
+  // Per-trade notional cap: 25% of 1000 equity = 250 by default.
+  const capped = createPaperLedger();
+  assert.throws(() => capped.open({ action: "BUY", instrumentId: 1001 },
+    tight(1001, 100.9, 101, now - 500), 3, now), /per-trade limit/,
+    "notional above 25% of equity must be rejected even with enough cash");
+  const absoluteCap = createPaperLedger({ maxNotionalPerTrade: 150 });
+  assert.throws(() => absoluteCap.open({ action: "BUY", instrumentId: 1001 },
+    tight(1001, 100.9, 101, now - 500), 2, now), /per-trade limit/);
+  absoluteCap.open({ action: "BUY", instrumentId: 1001 }, tight(1001, 100.9, 101, now - 500), 1, now);
+  assert.equal(absoluteCap.snapshot().openPositions.length, 1);
+
+  // Total exposure cap across instruments.
+  const totalCap = createPaperLedger({ maxExposurePct: 60, maxTotalExposurePct: 70 });
+  totalCap.open({ action: "BUY", instrumentId: 1001 }, tight(1001, 100.9, 101, now - 500), 5, now);
+  assert.throws(() => totalCap.open({ action: "BUY", instrumentId: 1002 },
+    tight(1002, 100.9, 101, now - 500), 3, now), /total exposure limit/);
+  assert.equal(totalCap.snapshot().openPositions.length, 1, "rejected second open leaves first position intact");
+
+  // Exits are not trapped by the tight entry gate, but an extreme spread
+  // still fails closed and keeps the position.
+  const exitLedger = createPaperLedger();
+  exitLedger.open({ action: "BUY", instrumentId: 1001 }, tight(1001, 100.9, 101, now - 500), 1, now);
+  assert.throws(() => exitLedger.close(1001, tight(1001, 90, 100, now + 500), now + 1000),
+    /Invalid paper close/, "exit spread beyond the 5% sanity bound must fail closed");
+  assert.equal(exitLedger.snapshot().openPositions.length, 1);
+  const wideExit = exitLedger.close(1001, tight(1001, 100, 104, now + 500), now + 1000);
+  assert.equal(wideExit.exitPrice, 100, "wide-but-sane exit spread still closes at bid");
+
+  // Explicit feeRate 0 remains a deliberate, visible modelling choice.
+  const freeLedger = createPaperLedger({ feeRate: 0 });
+  assert.equal(freeLedger.open({ action: "BUY", instrumentId: 1001 },
+    tight(1001, 100.9, 101, now - 500), 1, now).entryFee, 0);
+  assert.equal(freeLedger.snapshot().feeRate, 0);
+
+  // Legacy snapshot migration: no cash fields, tampered stored PnL.
+  const legacy = createPaperLedger({ initialSnapshot: {
+    execution: "LOCAL_PAPER_ONLY",
+    openPositions: [{ instrumentId: "1001", action: "BUY", units: 2, entryPrice: 101,
+      entryFee: 0.202, openedAt: now - 10000, source: "ETORO_PAPER" }],
+    closedTrades: [{ instrumentId: "1002", action: "BUY", status: "CLOSED", units: 1,
+      entryPrice: 100, exitPrice: 110, entryFee: 0.1, exitFee: 0.11,
+      grossPnl: 9999, fees: 0, netPnl: 9999,
+      openedAt: now - 20000, closedAt: now - 15000, source: "ETORO_PAPER" }]
+  }});
+  snap = legacy.snapshot();
+  near(snap.closedTrades[0].netPnl, 9.79, "stored netPnl is recomputed, never trusted");
+  near(snap.realizedPnl, 9.79, "realized PnL uses recomputed values");
+  near(snap.cash, 807.588, "legacy cash migrates as initialCash + realized - open cost");
+  near(snap.equity, 1009.588, "legacy equity-at-cost after migration");
+
+  // Oversized legacy positions migrate to negative cash (no fabricated
+  // funds) and block new opens until closed.
+  const oversized = createPaperLedger({ initialSnapshot: {
+    execution: "LOCAL_PAPER_ONLY",
+    openPositions: [{ instrumentId: "1001", action: "BUY", units: 20, entryPrice: 101,
+      entryFee: 0, openedAt: now - 10000, source: "ETORO_PAPER" }],
+    closedTrades: []
+  }});
+  near(oversized.snapshot().cash, -1020, "oversized legacy position yields negative migrated cash");
+  assert.throws(() => oversized.open({ action: "BUY", instrumentId: 1002 },
+    tight(1002, 100.9, 101, now - 500), 1, now), /Insufficient paper cash/);
+  oversized.close(1001, tight(1001, 101, 101.1, now + 500), now + 1000);
+  near(oversized.snapshot().cash, 997.98, "closing restores cash to initialCash apart from the exit fee");
+
+  // Stored cash that disagrees with positions/trades is corruption.
+  const tampered = cashLedger.snapshot();
+  tampered.cash += 500;
+  assert.throws(() => createPaperLedger({ initialSnapshot: tampered }), /inconsistent/);
+  assert.throws(() => createPaperLedger({ initialCash: 999, initialSnapshot: cashLedger.snapshot() }),
+    /does not match/, "conflicting initialCash must not silently rebase the account");
+  const restoredCash = createPaperLedger({ initialSnapshot: cashLedger.snapshot() });
+  near(restoredCash.snapshot().cash, 1003.592, "new-format snapshot restores cash exactly");
+  assert.equal(restoredCash.snapshot().feeRate, 0.001, "stored feeRate is reused on restore");
+
+  for (const bad of [{ initialCash: 0 }, { initialCash: NaN }, { maxExposurePct: 0 },
+      { maxExposurePct: 101 }, { maxTotalExposurePct: -5 }, { maxNotionalPerTrade: -1 },
+      { maxSpreadPct: NaN }, { maxExitSpreadPct: Infinity }]) {
+    assert.throws(() => createPaperLedger(bad), RangeError, "invalid ledger option rejected: " + JSON.stringify(bad));
+  }
   await assert.rejects(async () => client.getReadOnly("/api/v2/trading/execution/orders"), /read-only/);
   console.log("eToro read-only adapter tests passed: quote/candle validation, auth headers, endpoint safety, and long-only local paper fills/fees.");
 })().catch(error => { console.error(error); process.exitCode = 1; });
