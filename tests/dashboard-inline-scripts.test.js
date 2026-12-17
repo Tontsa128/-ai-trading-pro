@@ -84,6 +84,12 @@ assert.ok(liveDashboard.includes("TradingEngine.evaluateSignal(main, higher") &&
 assert.ok(liveDashboard.includes("Tekninen suuntapiste") && liveDashboard.includes("Ei kaupankäyntisignaali.") &&
   !liveDashboard.includes('base.side === "BUY" ? "OSTA · pisteet "'),
   "short-term heuristic scores must be shown only as technical bias and must not overwrite the canonical trading decision");
+
+assert.ok(liveDashboard.includes('side: "WAIT", candidateSide: candidateSide, diagnosticOnly: true'),
+  "short-timeframe heuristic must always return WAIT and keep its direction only as a non-actionable diagnostic candidate");
+assert.ok(liveDashboard.includes('EI PÄÄTÖSTÄ') && liveDashboard.includes('indikaattorit (ei päätös)') &&
+  !liveDashboard.includes('side === "BUY" ? "NOUSUPAINE"'),
+  "short-timeframe cards must never display a directional label that can be mistaken for a BUY/SELL decision");
 assert.ok(liveDashboard.includes('sig.direction !== "WAIT"') && liveDashboard.includes("currentGateReason()"),
   "chart BUY/SELL overlays must use the canonical decision and live freshness guards");
 assert.ok(liveDashboard.includes("txt + '</text>'") && !liveDashboard.includes("txt + ' ' + points + '/100p"),
