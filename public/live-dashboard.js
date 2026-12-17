@@ -42,8 +42,10 @@
     var momentumText = s && Number.isFinite(s.momentum) ? (s.momentum >= 0 ? "+" : "") + s.momentum.toLocaleString("fi-FI", {minimumFractionDigits:3,maximumFractionDigits:3}) + " %" : "—";
     var rsiValue = s && Number.isFinite(s.rsi) ? s.rsi.toLocaleString("fi-FI", {minimumFractionDigits:1,maximumFractionDigits:1}) : "—";
     var rsiText = "RSI " + rsiValue;
+    var adxValue = s && Number.isFinite(s.adx) ? s.adx.toLocaleString("fi-FI", {minimumFractionDigits:1,maximumFractionDigits:1}) : "—";
+    var adxText = "ADX " + adxValue;
     var emaText = s && s.ema === "9<21" ? "EMA 9 alle EMA 21" : s && s.ema === "9>21" ? "EMA 9 yli EMA 21" : "EMA-suhde ei saatavilla";
-    return '<div class="metric"><small>' + tf + ' · indikaattorit (ei päätös)</small><strong class="neutral">EI PÄÄTÖSTÄ</strong><div class="sub" style="font-size:12px;margin-top:5px">' + points + '<br>' + emaText + ' · ' + rsiText + ' · momentti ' + momentumText + '</div></div>';
+    return '<div class="metric"><small>' + tf + ' · indikaattorit (ei päätös)</small><strong class="neutral">EI PÄÄTÖSTÄ</strong><div class="sub" style="font-size:12px;margin-top:5px">' + points + '<br>' + emaText + ' · ' + rsiText + ' · ' + adxText + ' · momentti ' + momentumText + '</div></div>';
   }
 
   function scoreFor(bars, livePrice) {
