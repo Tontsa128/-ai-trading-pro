@@ -154,7 +154,7 @@ module.exports = async function marketProxy(req, res) {
         if (endpoint === "klines") {
           const latest = payload[payload.length - 1];
           res.setHeader("X-Latest-Candle-Close-Time", new Date(Number(latest[6])).toISOString());
-          res.setHeader("X-Latest-Candle-Age-Ms", String(Date.now() - Number(latest[6])));
+          res.setHeader("X-Latest-Candle-Age-Ms", String(Math.max(0, Date.now() - Number(latest[6]))));
         } else if (endpoint === "ticker24hr") {
           res.setHeader("X-Market-Event-Time", new Date(Number(payload.closeTime)).toISOString());
         }
