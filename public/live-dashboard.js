@@ -540,7 +540,7 @@
     var symbolEl = $("symbol"), intervalEl = $("interval"), countEl = $("chartCount");
     if (symbolEl) symbolEl.addEventListener("change", function () {
       stopWs();
-      state.symbol = symbolEl.value; state.tradePrice = null; state.tickerChange = null; state.live = null; state.chartLive = null; state.chartBars = []; state.bars = [];
+      state.symbol = symbolEl.value; state.decision = null; state.decisionError = "lasketaan uutta päätöstä valitulle parille."; state.tradePrice = null; state.tickerChange = null; state.live = null; state.chartLive = null; state.chartBars = []; state.bars = [];
       var chartTarget = $("chart"); if (chartTarget) chartTarget.innerHTML = '<div class="status">Haetaan uuden valuuttaparin kynttilädataa…</div>';
       state.lastTradeAt = 0; state.lastBookAt = 0; state.bid = null; state.ask = null; state.lastScores = {};
       refreshTicker(); refreshScalpScores(); loadChartBars().then(function () {
@@ -550,6 +550,10 @@
     if (intervalEl) intervalEl.addEventListener("change", function () {
       stopWs();
       state.interval = intervalEl.value; state.chartLive = null; state.chartBars = [];
+      // Never show the previous interval's decision under the new label.
+      state.decision = null; state.decisionError = "lasketaan uutta päätöstä valitulle aikavälille.";
+      updateMainMetrics();
+      refreshScalpScores();
       loadChartBars().then(function () {
         if (state.interval === intervalEl.value) startWs();
       });

@@ -32,6 +32,10 @@ function isDeploymentRelevantPath(file) {
   ]);
   return file.startsWith("public/") ||
     file.startsWith("api/") ||
+    // api/etoro.js requires scripts/etoro-market-feed.js and the build
+    // command runs scripts/repair-mobile-chart.js.
+    file.startsWith("scripts/etoro-") ||
+    file === "scripts/repair-mobile-chart.js" ||
     file.startsWith(".vercel/") ||
     importantRootFiles.has(file);
 }

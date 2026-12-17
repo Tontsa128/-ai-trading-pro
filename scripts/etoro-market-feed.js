@@ -364,7 +364,7 @@ function parseWebSocketRateUpdates(input, now = Date.now(), maxAgeMs = DEFAULT_M
 function createPaperLedger(options = {}) {
   const positions = new Map();
   const trades = [];
-  const feeRate = Number(options.feeRate || 0);
+  const feeRate = options.feeRate == null ? 0 : Number(options.feeRate);
   const maxQuoteAgeMs = options.maxQuoteAgeMs == null ? DEFAULT_MAX_AGE_MS : Number(options.maxQuoteAgeMs);
   if (!Number.isFinite(feeRate) || feeRate < 0 || feeRate > 0.1) throw new RangeError("Invalid paper fee rate.");
   if (!Number.isFinite(maxQuoteAgeMs) || maxQuoteAgeMs < 0) throw new RangeError("Invalid paper quote age limit.");
@@ -375,6 +375,7 @@ function createPaperLedger(options = {}) {
       Number(quote.instrumentId) === Number(instrumentId) &&
       Number.isFinite(Number(quote.bid)) && Number.isFinite(Number(quote.ask)) &&
       Number(quote.bid) > 0 && Number(quote.ask) >= Number(quote.bid) &&
+      Number(quote.ask) / Number(quote.bid) - 1 <= 0.05 &&
       Number.isFinite(timestamp) && timestamp <= at && at - timestamp <= maxQuoteAgeMs);
   }
 
@@ -386,12 +387,13 @@ function createPaperLedger(options = {}) {
     }
     for (const p of initial.openPositions) {
       if (!p || !Number.isSafeInteger(Number(p.instrumentId)) || Number(p.instrumentId) <= 0 ||
-          p.action !== "BUY" || !(Number(p.units) > 0) || !(Number(p.entryPrice) > 0) ||
+          p.action !== "BUY" || !Number.isFinite(Number(p.units)) || !(Number(p.units) > 0) ||
+          !Number.isFinite(Number(p.entryPrice)) || !(Number(p.entryPrice) > 0) ||
           !Number.isFinite(Number(p.entryFee)) || Number(p.entryFee) < 0 ||
           !Number.isFinite(Number(p.openedAt)) || p.source !== "ETORO_PAPER") {
         throw new TypeError("Invalid open position in eToro paper snapshot.");
       }
-      const key = String(p.instrumentId);
+      const key = String(Number(p.instrumentId));
       if (positions.has(key)) throw new TypeError("Duplicate position in eToro paper snapshot.");
       positions.set(key, { ...p, instrumentId: key, units: Number(p.units), entryPrice: Number(p.entryPrice),
         entryFee: Number(p.entryFee), openedAt: Number(p.openedAt) });
@@ -399,7 +401,9 @@ function createPaperLedger(options = {}) {
     for (const t of initial.closedTrades) {
       if (!t || !Number.isSafeInteger(Number(t.instrumentId)) || Number(t.instrumentId) <= 0 ||
           t.action !== "BUY" || t.status !== "CLOSED" || t.source !== "ETORO_PAPER" ||
-          !(Number(t.units) > 0) || !(Number(t.entryPrice) > 0) || !(Number(t.exitPrice) > 0) ||
+          !Number.isFinite(Number(t.units)) || !(Number(t.units) > 0) ||
+          !Number.isFinite(Number(t.entryPrice)) || !(Number(t.entryPrice) > 0) ||
+          !Number.isFinite(Number(t.exitPrice)) || !(Number(t.exitPrice) > 0) ||
           !Number.isFinite(Number(t.openedAt)) || !Number.isFinite(Number(t.closedAt)) ||
           Number(t.closedAt) < Number(t.openedAt) || !Number.isFinite(Number(t.netPnl))) {
         throw new TypeError("Invalid closed trade in eToro paper snapshot.");
@@ -413,7 +417,7 @@ function createPaperLedger(options = {}) {
         !validPaperQuote(quote, at, signal.instrumentId) || !Number.isFinite(Number(units)) || Number(units) <= 0) {
       throw new Error("Only BUY paper entries with a fresh, valid eToro quote and positive units are allowed.");
     }
-    const key = String(signal.instrumentId);
+    const key = String(Number(signal.instrumentId));
     if (!Number.isSafeInteger(Number(signal.instrumentId)) || Number(signal.instrumentId) <= 0) {
       throw new Error("A valid eToro instrument ID is required.");
     }
@@ -427,7 +431,7 @@ function createPaperLedger(options = {}) {
   }
 
   function close(instrumentId, quote, at = Date.now()) {
-    const key = String(instrumentId), position = positions.get(key);
+    const key = String(Number(instrumentId)), position = positions.get(key);
     if (!position || !Number.isFinite(at) || at < position.openedAt || !validPaperQuote(quote, at, instrumentId)) {
       throw new Error("Invalid paper close; matching BUY position and fresh, valid eToro quote required.");
     }

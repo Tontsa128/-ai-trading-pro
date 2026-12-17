@@ -39,7 +39,7 @@ function parseBinanceMessage(raw, now = Date.now(), maxAgeMs = 5000) {
   const symbol = d.s.toUpperCase();
   if (d.e === "trade" || (d.p != null && d.q != null && d.T != null)) {
     const price = Number(d.p), qty = Number(d.q), time = Number(d.T);
-    if (price > 0 && qty >= 0 && Number.isFinite(time) && isFreshQuote(time, now, maxAgeMs)) {
+    if (Number.isFinite(price) && price > 0 && Number.isFinite(qty) && qty > 0 && Number.isFinite(time) && isFreshQuote(time, now, maxAgeMs)) {
       const event = { type: "trade", symbol, price, qty, time };
       if (Number.isFinite(Number(d.E))) event.exchangeEventTime = Number(d.E);
       return event;
@@ -48,7 +48,7 @@ function parseBinanceMessage(raw, now = Date.now(), maxAgeMs = 5000) {
   }
   if (d.b != null && d.a != null) {
     const bid = Number(d.b), ask = Number(d.a), eventTime = Number(d.E);
-    if (bid > 0 && ask >= bid && (!Number.isFinite(eventTime) || isFreshQuote(eventTime, now, maxAgeMs))) {
+    if (Number.isFinite(bid) && Number.isFinite(ask) && bid > 0 && ask >= bid && (!Number.isFinite(eventTime) || isFreshQuote(eventTime, now, maxAgeMs))) {
       const event = { type: "bookTicker", symbol, bid, ask };
       if (Number.isFinite(eventTime)) event.exchangeEventTime = eventTime;
       return event;
@@ -62,7 +62,8 @@ function normalizeTickerQuote(payload) {
   const price = Number(payload.lastPrice);
   const bid = Number(payload.bidPrice);
   const ask = Number(payload.askPrice);
-  if (!(price > 0) || !(bid > 0) || !(ask >= bid)) return null;
+  if (!Number.isFinite(price) || !Number.isFinite(bid) || !Number.isFinite(ask) ||
+      !(price > 0) || !(bid > 0) || !(ask >= bid)) return null;
   return { price, bid, ask };
 }
 

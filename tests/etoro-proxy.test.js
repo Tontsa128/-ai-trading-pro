@@ -109,10 +109,15 @@ function response() {
   await denied({ method: "GET", query: { action: "search", q: "BTC" } }, res);
   assert.equal(res.statusCode, 502);
   assert.equal(JSON.stringify(res.body).includes("test"), false, "credential values must never appear in proxy errors");
+  assert.match(res.headers["Cache-Control"], /no-store/,
+    "eToro error responses must never receive public CDN caching");
 
   const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
   const panelScript = fs.readFileSync(path.join(__dirname, "../public/etoro-panel.js"), "utf8");
-  assert.ok(html.includes('id="etoroPanel"') && html.includes('src="/etoro-panel.js"'), "dashboard must load the separate eToro panel");
+  assert.ok(html.includes('id="etoroPanel"') && html.includes('src="./etoro-panel.js"'), "dashboard must load the separate eToro panel (relative path, subpath-safe)");
+  assert.ok(html.includes('src="./live-signal-guards.js"') && html.includes('src="./live-dashboard.js"') &&
+    html.indexOf('src="./live-signal-guards.js"') < html.indexOf('src="./live-dashboard.js"'),
+    "committed dashboard loads the freshness guard before the live layer without build-time injection");
   assert.ok(!panelScript.includes("ETORO_API_KEY") && !panelScript.includes("ETORO_USER_KEY"), "browser code must never contain server credentials");
   assert.ok(!panelScript.includes("innerHTML"), "provider data must be rendered as text, not injected HTML");
 

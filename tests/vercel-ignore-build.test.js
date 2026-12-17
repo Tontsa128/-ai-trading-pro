@@ -50,6 +50,13 @@ assert.deepEqual(deploymentConfig.regions, ["fra1"],
   "serverless market-data proxies should run in Frankfurt for the European audience");
 assert.equal(deploymentConfig.git?.deploymentEnabled?.["paper-data"], false,
   "Vercel Git integration must not create deployments from paper-data commits");
+assert.equal(deploymentConfig.outputDirectory, "public",
+  "Vercel must serve the static dashboard from public/");
+const securityHeaders = Object.fromEntries(
+  (deploymentConfig.headers?.[0]?.headers || []).map(h => [h.key, h.value]));
+assert.equal(securityHeaders["X-Content-Type-Options"], "nosniff");
+assert.ok(securityHeaders["Referrer-Policy"], "Referrer-Policy header must be set");
+assert.ok(securityHeaders["Permissions-Policy"], "Permissions-Policy header must be set");
 assert.equal(shouldIgnoreBuild("main", ["data/paper-state.json", "data/reports/cycle.md"]), true);
 assert.equal(shouldIgnoreBuild("main", ["README.md", ".github/workflows/paper-trading-cycle.yml", "tests/paper-data-persistence.test.js"]), true,
   "documentation, workflow and test-only commits should not consume deployment builds");

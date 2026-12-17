@@ -292,6 +292,58 @@ assert.ok(liveEngineSource.includes('fast.signal==="NOPEA OSTA"') &&
 assert.ok(liveEngineSource.includes("liveReactionNotes"),
   "live signal exposes the reasons behind the fast candle score");
 
+// Regression: explicit zero risk/exposure must not fall back to defaults,
+// missing confirmation/market data must fail closed, and duplicate
+// candles must not double-count an interval.
+{
+  const bars = [];
+  let prior = 100;
+  for (let i = 0; i < 274; i++) {
+    const close = 100 + i * 0.01 + Math.sin(i / 3) * 0.2;
+    bars.push({time: i * 3600000, closeTime: i * 3600000 + 3599999, open: prior,
+      high: Math.max(prior, close) + 0.15, low: Math.min(prior, close) - 0.15,
+      close, volume: 100});
+    prior = close;
+  }
+  const enriched = E.enrich(bars);
+  const analysis = E.analyzeSeries(enriched);
+  const market = {price: analysis.bar.close, bid: analysis.bar.close * 0.9999,
+    ask: analysis.bar.close * 1.0001, closeTime: Date.now()};
+  const buy = E.evaluateSignal(analysis, [analysis, analysis], market,
+    {capital: 1000, riskPct: 0.5, maxExposurePct: 20, feePct: 0.1, slippagePct: 0.05});
+  assert.equal(buy.direction, "BUY", "gentle uptrend fixture passes every gate");
+  assert.ok(buy.qty > 0, "buy quantity is positive with normal risk settings");
+  assert.equal(E.evaluateSignal(analysis, [analysis, analysis], market,
+    {capital: 1000, riskPct: 0, maxExposurePct: 20}).qty, 0,
+    "riskPct 0 means no position, not the 0.5% default");
+  assert.equal(E.evaluateSignal(analysis, [analysis, analysis], market,
+    {capital: 1000, riskPct: 0.5, maxExposurePct: 0}).qty, 0,
+    "maxExposurePct 0 means no position, not the 25% default");
+  assert.equal(E.evaluateSignal(analysis, undefined, market, {}).direction, "WAIT",
+    "missing higher-timeframe data fails closed instead of throwing");
+  assert.equal(E.evaluateSignal(analysis, [analysis, analysis], undefined, {}).direction, "WAIT",
+    "missing market data fails closed instead of throwing");
+  assert.equal(E.backtest(enriched,
+    {capital: 1000, riskPct: 0, higherSeries: [enriched, enriched]}).count, 0,
+    "backtest with riskPct 0 takes no trades");
+  assert.equal(E.evaluateSignal(analysis, [analysis, analysis],
+    {price: NaN, bid: market.bid, ask: market.ask, closeTime: Date.now()}, {}).direction, "WAIT",
+    "missing live price must not produce BUY");
+  assert.equal(E.evaluateSignal(analysis, [analysis, analysis],
+    {price: analysis.bar.close / 2, bid: market.bid / 2, ask: market.ask / 2, closeTime: Date.now()}, {}).direction, "WAIT",
+    "price crashed far from the analysed close must not produce BUY");
+  assert.equal(E.evaluateSignal(analysis, [analysis, analysis],
+    {...market, closeTime: Date.now() + 20000}, {}).direction, "WAIT",
+    "quote timestamp 20s in the future is invalid");
+  assert.ok(Object.isFrozen(E.defaults), "exported defaults cannot mutate engine config");
+  const duplicated = E.parseKlines([
+    [0, "100", "101", "99", "100.5", "10", 3599999],
+    [0, "100", "101", "99", "100.5", "10", 3599999],
+    [3600000, "100.5", "102", "100", "101.5", "10", 7199999]
+  ], 20000000);
+  assert.equal(duplicated.length, 2, "duplicate candles are de-duplicated");
+}
+
 console.log("OK: market-data filtering, indicators, no-lookahead check, signal gates and risk-aware backtest.");
 
 assert.ok(liveDashboardSource.includes('momentumText = s && Number.isFinite(s.momentum)'), "missing momentum must render as an em dash without a plus sign");

@@ -67,16 +67,38 @@ if (!Number.isFinite(SESSION_SECONDS) || SESSION_SECONDS < 30 || SESSION_SECONDS
 
 function blankState() {
   return { schema: 1, mode: "paper", intervalSeconds: INTERVAL_SECONDS, initialCash: 1000,
-    cash: 1000, positions: {}, trades: [], sessions: [], lastSessionAt: null };
+    cash: 1000, positions: {}, trades: [], sessions: [], lastSessionAt: null,
+    realizedPnlTotal: 0 };
 }
 function readState() {
   if (!fs.existsSync(STATE_PATH)) return blankState();
   const s = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
-  if (s.schema !== 1 || s.mode !== "paper" || !Number.isFinite(s.cash) ||
-      !s.positions || !Array.isArray(s.trades) || !Array.isArray(s.sessions)) {
+  if (s.schema !== 1 || s.mode !== "paper" ||
+      !Number.isFinite(s.cash) || s.cash < 0 ||
+      !s.positions || typeof s.positions !== "object" || Array.isArray(s.positions) ||
+      !Array.isArray(s.trades) || !Array.isArray(s.sessions)) {
     throw new Error("Unsafe/invalid fast paper state; refusing to trade.");
   }
+  // A corrupt position (negative/NaN qty, cost basis or barriers) would
+  // poison cash/P&L accounting; fail closed instead of trading on it.
+  for (const [symbol, p] of Object.entries(s.positions)) {
+    if (!p || !(p.qty > 0) || !(p.entry > 0) || !(p.costBasis > 0) ||
+        !(p.stop > 0) || !(p.target > p.stop) ||
+        !Number.isFinite(p.entryFee) || p.entryFee < 0) {
+      throw new Error("Invalid fast paper position for " + symbol + "; refusing to trade.");
+    }
+  }
+  if (!Number.isFinite(s.realizedPnlTotal)) {
+    s.realizedPnlTotal = s.trades
+      .filter(t => t && Number.isFinite(t.pnl))
+      .reduce((sum, t) => sum + t.pnl, 0);
+  }
   return s;
+}
+function writeFileAtomic(filePath, content) {
+  const temporary = filePath + "." + process.pid + ".tmp";
+  fs.writeFileSync(temporary, content);
+  fs.renameSync(temporary, filePath);
 }
 const state = readState();
 state.positions ||= {};
@@ -122,9 +144,12 @@ function addTrade(s, price, qty, ts, feed = "websocket") {
       b.closeTime = b.time + barMs - 1;
       if (contiguous) onClosedBar(s, b);
       else {
-        // Never bridge missing 5s/15s intervals with invented candles.
+        // Never bridge missing 5s/15s intervals with invented candles,
+        // but an open position's stop/target must still be evaluated on
+        // the last real bar before the gap.
         s.dataGaps = (s.dataGaps || 0) + 1;
         s.lastGapAt = Date.now();
+        onClosedBar(s, b, { exitOnly: true });
       }
     }
     b = { time, open: price, high: price, low: price, close: price, volume: qty };
@@ -165,12 +190,42 @@ function closePosition(s, reason, marketPrice, time) {
     reason, durationSeconds: (time - Date.parse(p.entryTime)) / 1000 };
   state.trades.push(trade);
   events.push(trade);
+  state.realizedPnlTotal = (Number.isFinite(state.realizedPnlTotal) ? state.realizedPnlTotal : 0) + out.pnl;
   delete state.positions[s.symbol];
+  persistState();
 }
-function onClosedBar(s, bar) {
+function persistState() {
+  // Persist after every fill so a crash/SIGTERM cannot resurrect a sold
+  // position or lose a bought one. Atomic rename avoids torn JSON.
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    writeFileAtomic(STATE_PATH, JSON.stringify(state, null, 2) + "\n");
+  } catch (error) {
+    errors.push({ type: "state-persist", error: String(error.message || error) });
+    console.error("Unable to persist fast paper state:", String(error.message || error));
+  }
+}
+function onClosedBar(s, bar, options = {}) {
   const closedBars = trailingContiguousBars(s.bars, barMs);
   const closes = closedBars.map(x => x.close);
-  if (closes.length < 30) return;
+  const openPosition = state.positions[s.symbol];
+  if (openPosition) {
+    // Stop/target exits are evaluated on every closed bar, including
+    // after a data gap and before indicator warm-up completes.
+    openPosition.lastPrice = bar.close;
+    if (bar.low <= openPosition.stop) {
+      closePosition(s, "Stop-loss (bar touched; conservative)",
+        Math.min(openPosition.stop, bar.open), bar.closeTime);
+      return;
+    }
+    if (bar.high >= openPosition.target) {
+      closePosition(s, "Take-profit (bar touched)", openPosition.target, bar.closeTime);
+      return;
+    }
+    if (closes.length < 30) return;
+  } else if (options.exitOnly || closes.length < 30) {
+    return;
+  }
   const now = Date.now();
   const tradeFresh = isFreshQuote(s.lastTradeAt, now, MAX_TRADE_AGE_MS);
   const quoteFresh = isFreshQuote(s.lastQuoteAt, now, MAX_QUOTE_AGE_MS);
@@ -185,10 +240,7 @@ function onClosedBar(s, bar) {
   const spreadPct = s.bid > 0 && s.ask >= s.bid ? (s.ask - s.bid) / ((s.ask + s.bid) / 2) * 100 : null;
   const p = state.positions[s.symbol];
   if (p) {
-    p.lastPrice = bar.close;
-    if (bar.low <= p.stop) closePosition(s, "Stop-loss (bar touched; conservative)", Math.min(p.stop, bar.close), bar.closeTime);
-    else if (bar.high >= p.target) closePosition(s, "Take-profit (bar touched)", p.target, bar.closeTime);
-    else if (fast !== null && slow !== null && fast < slow && momentum < 0) closePosition(s, "EMA reversal + negative momentum", bar.close, bar.closeTime);
+    if (fast !== null && slow !== null && fast < slow && momentum < 0) closePosition(s, "EMA reversal + negative momentum", bar.close, bar.closeTime);
     return;
   }
   const crossUp = prevFast !== null && prevSlow !== null && prevFast <= prevSlow && fast > slow;
@@ -201,8 +253,8 @@ function onClosedBar(s, bar) {
     const qty = budget / (fill * (1 + FEE_PCT / 100));
     const fee = fill * qty * FEE_PCT / 100;
     const costBasis = fill * qty + fee;
-    if (qty > 0 && costBasis <= state.cash && Number.isFinite(fill)) {
-      state.cash -= costBasis;
+    if (qty > 0 && costBasis <= state.cash + 1e-9 && Number.isFinite(fill)) {
+      state.cash = Math.max(0, state.cash - costBasis);
       // This decision is made only after the closed bar is observed; never timestamp the fill in the past.
       const entryTime = new Date(Math.max(Date.now(), bar.closeTime + 1)).toISOString();
       state.positions[s.symbol] = { qty, entry: fill, entryTime,
@@ -213,6 +265,7 @@ function onClosedBar(s, bar) {
         stop: state.positions[s.symbol].stop, target: state.positions[s.symbol].target,
         reason: "5/15-second EMA cross + momentum; simulated only" };
       state.trades.push(trade); events.push(trade);
+      persistState();
     }
   }
 }
@@ -383,7 +436,8 @@ function writeReport() {
     const p = state.positions[s.symbol];
     if (p && s.lastPrice) p.lastPrice = s.lastPrice;
   }
-  const realizedPnl = state.trades.filter(t => Number.isFinite(t.pnl)).reduce((a, t) => a + t.pnl, 0);
+  const realizedPnl = Number.isFinite(state.realizedPnlTotal) ? state.realizedPnlTotal
+    : state.trades.filter(t => Number.isFinite(t.pnl)).reduce((a, t) => a + t.pnl, 0);
   const feedMode = tradeMessages > 0
     ? "Binance public Spot trade WebSocket + REST bid/ask monitoring"
     : "REST quote-only fallback; no genuine trade events received";
@@ -437,8 +491,8 @@ function writeReport() {
     ]
   };
   const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
-  fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + "\n");
-  fs.writeFileSync(path.join(REPORTS_DIR, stamp + ".json"), JSON.stringify(report, null, 2) + "\n");
+  writeFileAtomic(REPORT_PATH, JSON.stringify(report, null, 2) + "\n");
+  writeFileAtomic(path.join(REPORTS_DIR, stamp + ".json"), JSON.stringify(report, null, 2) + "\n");
   state.sessions.push({ at: report.sessionStartedAt, endedAt: report.sessionEndedAt,
     intervalSeconds: INTERVAL_SECONDS, trades: events.length, errors: errors.length,
     websocketMessages: socketMessages, websocketTradeMessages: tradeMessages,
@@ -447,7 +501,7 @@ function writeReport() {
   state.sessions = state.sessions.slice(-500);
   state.trades = state.trades.slice(-5000);
   state.lastSessionAt = report.sessionEndedAt;
-  fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2) + "\n");
+  writeFileAtomic(STATE_PATH, JSON.stringify(state, null, 2) + "\n");
   console.log(JSON.stringify({ intervalSeconds: INTERVAL_SECONDS, symbols: SYMBOLS.length,
     paperTrades: events.length, websocketMessages: socketMessages, restQuoteUpdates: restPolls,
     restQuoteErrors: restPollErrors, websocketDisabled: websocketDisabled,
@@ -493,4 +547,14 @@ async function main() {
   if (errors.length >= SYMBOLS.length) process.exitCode = 1;
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
-process.on("SIGINT", () => { stopping = true; clearTimeout(stopTimer); clearTimeout(reconnectTimer); clearTimeout(socketHandshakeTimer); clearInterval(socketWatchdogTimer); websocketConnectedAtEnd = socketOpen; socketOpen = false; try { socket?.close(); } catch {} writeReport(); process.exit(130); });
+function shutdownFromSignal(code) {
+  return () => {
+    stopping = true; clearTimeout(stopTimer); clearTimeout(reconnectTimer);
+    clearTimeout(socketHandshakeTimer); clearInterval(socketWatchdogTimer);
+    websocketConnectedAtEnd = socketOpen; socketOpen = false;
+    try { socket?.close(); } catch {}
+    writeReport(); process.exit(code);
+  };
+}
+process.on("SIGINT", shutdownFromSignal(130));
+process.on("SIGTERM", shutdownFromSignal(143));

@@ -23,9 +23,30 @@ npm test
 
 GitHub Actions runs this test on pushes and pull requests to `main`.
 
+Python indicator tests (Python 3.12):
+
+```bash
+python -m pip install pandas numpy
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+Streamlit app (optional, preserved original):
+
+```bash
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+One paper-trading cycle locally (public data, simulated fills only; writes
+`data/paper-state.json` and a report under `data/reports/`):
+
+```bash
+node scripts/paper-trading-cycle.js
+```
+
 ## Vercel setup
 
-The Vercel project should use **Framework Preset: Other**, no build command, and **Output Directory: `public`**. These values are also represented in `vercel.json`. Serverless market-data proxies are deployed in Frankfurt (`fra1`) to reduce round-trip latency for the European dashboard. Connect this repository's `main` branch to Vercel to publish changes automatically. The production project is `ai-trading-pro-8ek2` and serves `ai-trading-pro-azure.vercel.app`; the older `ai-trading-pro` project is retained but its Git deployments are skipped by `scripts/vercel-ignore-build.js` using Vercel's `VERCEL_PROJECT_ID`. `vercel.json` also skips telemetry-only paper-report commits and the dedicated `paper-data` branch, preventing scheduled reporting from consuming production build quota. Check build logs and the resulting URL after code changes; a commit being present in GitHub does not itself prove that a deployment succeeded.
+The Vercel project should use **Framework Preset: Other**, **Root Directory: repository root**, build command `node scripts/repair-mobile-chart.js`, and **Output Directory: `public`**. These values are also represented in `vercel.json`, so a project connected to this repository picks them up automatically; do not override them in the Vercel dashboard. No environment variables are required for the dashboard or the Binance market proxy. The optional eToro panel needs `ETORO_API_KEY` and `ETORO_USER_KEY` as encrypted server-side variables (see below); without them `/api/etoro` returns 503 and the rest of the dashboard still works. Serverless market-data proxies are deployed in Frankfurt (`fra1`) to reduce round-trip latency for the European dashboard. Connect this repository's `main` branch to Vercel to publish changes automatically. The production project is `ai-trading-pro-8ek2` and serves `ai-trading-pro-azure.vercel.app`; the older `ai-trading-pro` project is retained but its Git deployments are skipped by `scripts/vercel-ignore-build.js` using Vercel's `VERCEL_PROJECT_ID`. `vercel.json` also skips telemetry-only paper-report commits and the dedicated `paper-data` branch, preventing scheduled reporting from consuming production build quota. Check build logs and the resulting URL after code changes; a commit being present in GitHub does not itself prove that a deployment succeeded.
 
 ## Important limitations
 
@@ -42,7 +63,8 @@ The Vercel project should use **Framework Preset: Other**, no build command, and
 A GitHub Actions workflow (\`.github/workflows/paper-trading-cycle.yml\`) runs every two hours and can also be started manually from **Actions → Paper trading data collection (2-hour cycle) → Run workflow**. It fetches public Binance Spot candles for BTC, ETH, SOL, BNB, XRP and DOGE, calculates the 1h signal with 4h and 1d confirmations, then records a simulated portfolio, trades, data errors and a JSON/Markdown report under \`data/\`.
 
 - All trades are virtual; no exchange orders or API keys are used.
-- The virtual portfolio starts at 1,000 USDT and is persisted in \`data/paper-state.json\`.
+- The trader code (\`scripts/paper-trading-cycle.js\`, \`scripts/paper-exit.js\`) lives on \`main\` and is covered by \`npm test\`. The workflow checks out code from \`main\`, restores only the persisted state/reports from the \`paper-data\` branch, and persists results back there with \`scripts/persist-paper-data.sh two-hour\`. (Previously the workflow checked out the whole \`paper-data\` branch, so it ran a stale engine snapshot and \`main\` fixes never reached the paper trader.)
+- The virtual portfolio starts at 1,000 USDT and is persisted in \`data/paper-state.json\` on the \`paper-data\` branch.
 - Latest report: \`data/latest-report.json\`; cycle history: \`data/reports/\`.
 - Each 2-hour report's `newTrades` lists both new virtual entries and newly closed positions in event-time order; `closedTrades` contains only closures. This keeps an entry visible in the report while the virtual position remains open.
 - GitHub Actions must be enabled and the repository's workflow token must be allowed to write to the repository for cycle reports to persist. If there is no run in the workflow history, start it manually at https://github.com/Tontsa128/-ai-trading-pro/actions/workflows/paper-trading-cycle.yml using **Run workflow**. A missing run is not evidence of a Binance error; inspect the first actual run's logs before diagnosing HTTP 451 or permissions.
