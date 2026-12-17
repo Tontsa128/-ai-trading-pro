@@ -55,6 +55,8 @@ assert.equal(deploymentConfig.git?.deploymentEnabled?.["paper-data"], false,
 assert.equal(shouldIgnoreBuild("main", ["data/paper-state.json", "data/reports/cycle.md"]), true);
 assert.equal(shouldIgnoreBuild("main", ["README.md", ".github/workflows/paper-trading-cycle.yml", "tests/paper-data-persistence.test.js"]), true,
   "documentation, workflow and test-only commits should not consume deployment builds");
+assert.equal(shouldIgnoreBuild("fix/python-parity-port-pr58-v3", ["README.md", "tests/cloudflare-monitor.test.js"], "", "preview"), false,
+  "preview deployments must run the full build and regression tests even for test-only commits");
 assert.equal(shouldIgnoreBuild("main", ["scripts/persist-paper-data.sh", "scripts/vercel-ignore-build.js"]), true,
   "non-deployed scripts should not trigger a deployment");
 assert.equal(shouldIgnoreBuild("main", ["data/fast-paper-latest-5s.json", "public/index.html"]), false,
