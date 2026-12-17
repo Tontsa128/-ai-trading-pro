@@ -1,0 +1,27 @@
+name: Runner allocation smoke test
+
+on:
+  pull_request:
+    branches:
+      - feat/canonical-hybrid-shadow-engine
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runner-smoke:
+    name: Verify GitHub-hosted runner allocation
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm a hosted runner started without downloading actions
+        run: |
+          echo "runner-allocation-ok"
+          echo "OS: $(uname -srm)"
+          echo "Node: $(node --version)"
+          echo "Python: $(python3 --version)"
