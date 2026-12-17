@@ -4,10 +4,10 @@
 
 The application currently contains two JavaScript engine entry points:
 
-- `trading-engine.js`: server/collector and root entry point.
-- `public/trading-engine.js`: browser/dashboard entry point.
+- `trading-engine.js`: server/collector entry point, followed by its live-WebSocket runtime layer.
+- `public/trading-engine.js`: browser/dashboard entry point, followed by its mobile chart fallback.
 
-They are separate source files, not a byte-identical shared module. The test `tests/engine-entrypoint-parity.test.js` loads both in isolated JavaScript contexts and compares the 14 common indicator fields across 480 closed OHLCV candles. It also checks UTC-day VWAP reset and zero-volume handling. Keep both copies synchronized until the architecture is consolidated safely.
+The pure engine core is byte-identical in both files up to the runtime-specific wrapper boundary. `tests/dashboard-engine-integration.test.js` enforces that source-level invariant. Separately, `tests/engine-entrypoint-parity.test.js` loads both entry points in isolated JavaScript contexts and compares the 14 common indicator fields across 480 closed OHLCV candles. It also checks UTC-day VWAP reset and zero-volume handling.
 
 ## Indicator contract
 
