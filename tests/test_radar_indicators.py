@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from radar_indicators import add_indicators, calculate_spot_position, evaluate_signal_gates, rsi, signal_context_is_valid, validate_ohlcv
+from radar_indicators import add_indicators, calculate_spot_position, detect_triangle, evaluate_signal_gates, rsi, signal_context_is_valid, validate_ohlcv
 
 
 def sample_ohlcv(rows=80):
@@ -301,11 +301,16 @@ class StreamlitIntegrationSafetyTests(unittest.TestCase):
         self.assertIn("estimated_gain_usdt", app_source)
 
     def test_triangle_trendlines_use_fitted_start_and_end_coordinates(self):
+        enriched = add_indicators(sample_ohlcv(80))
+        name, score, lines = detect_triangle(enriched)
+        self.assertIsInstance(name, str)
+        self.assertIsInstance(score, int)
+        self.assertIsNotNone(lines)
+        self.assertEqual(lines["start_index"], enriched.index[-35])
+        self.assertEqual(lines["end_index"], enriched.index[-1])
+        for key in ("resistance_start", "resistance_end", "support_start", "support_end"):
+            self.assertTrue(np.isfinite(lines[key]))
         app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
-        self.assertIn('"resistance_start": float(high_intercept)', app_source)
-        self.assertIn('"resistance_end": float(high_slope * x[-1] + high_intercept)', app_source)
-        self.assertIn('"support_start": float(low_intercept)', app_source)
-        self.assertIn('"support_end": float(low_slope * x[-1] + low_intercept)', app_source)
         self.assertIn('fig.add_shape(', app_source)
         self.assertNotIn('fig.add_hline(y=ai["triangle_lines"]["resistance_line"]', app_source)
         self.assertNotIn('fig.add_hline(y=ai["triangle_lines"]["support_line"]', app_source)
