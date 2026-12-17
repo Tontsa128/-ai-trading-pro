@@ -1,10 +1,19 @@
 "use strict";
 
 // Short-horizon PAPER research worker. No private API keys or order endpoints.
+// UNVALIDATED: this strategy has no out-of-sample validation. Session
+// results must not be used to tune its parameters or to infer an edge;
+// see docs/execution-spec.md for the cost mathematics.
 const fs = require("node:fs");
 const path = require("node:path");
 const { parseBinanceMessage, normalizeTickerQuote, isFreshQuote, WEBSOCKET_BASES, buildCombinedStreamUrl } = require("./market-feed");
 const { aggregateOneSecondKlines, trailingContiguousBars } = require("./fast-paper-data");
+global.window = global;
+require("../public/trading-engine.js");
+const Engine = global.TradingEngine;
+if (!Engine || typeof Engine.breakevenMath !== "function") {
+  throw new Error("Canonical trading engine unavailable; refusing to run fast paper trader.");
+}
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT"];
 const INTERVAL_SECONDS = Number(process.env.FAST_INTERVAL_SECONDS || 5);
@@ -425,6 +434,43 @@ async function seed(s) {
   s.bars = aggregateOneSecondKlines(rows, INTERVAL_SECONDS, Date.now()).slice(-400);
   if (s.bars.length) s.lastPrice = s.bars[s.bars.length - 1].close;
 }
+// Breakeven win rate implied by the target/stop barriers and simulated
+// costs. Two labelled views, neither is a profitability claim:
+// - exactSimulatedFills: target/stop are set from the post-slippage entry
+//   fill, the exit fill pays slippage again and both sides pay the fee,
+//   exactly as closePosition() accounts them. Spread, latency and adverse
+//   selection are NOT in the simulated fills, so this is optimistic.
+// - conservativeBarrierApprox: gross barriers minus a 0.40 percentage
+//   point round-trip friction allowance (fees, slippage, spread and
+//   latency), the approximation used in the strategy audit (~76%).
+function costMath() {
+  const winFactor = (1 + TARGET_PCT / 100) * (1 - SLIPPAGE_PCT / 100) *
+    (1 - FEE_PCT / 100) / (1 + FEE_PCT / 100);
+  const lossFactor = (1 - STOP_PCT / 100) * (1 - SLIPPAGE_PCT / 100) *
+    (1 - FEE_PCT / 100) / (1 + FEE_PCT / 100);
+  const netWinPct = (winFactor - 1) * 100;
+  const netLossPct = (1 - lossFactor) * 100;
+  const exact = Engine.breakevenMath(netWinPct, netLossPct, 0);
+  const conservative = Engine.breakevenMath(TARGET_PCT, STOP_PCT, 0.40);
+  return {
+    targetPct: TARGET_PCT, stopPct: STOP_PCT,
+    feePctPerSide: FEE_PCT, slippagePctPerSide: SLIPPAGE_PCT,
+    exactSimulatedFills: {
+      netWinPctAtTarget: netWinPct, netLossPctAtStop: netLossPct,
+      breakevenWinRatePct: exact ? exact.breakevenWinRatePct : null,
+      excludes: "spread, latency and adverse selection are not in the simulated fills"
+    },
+    conservativeBarrierApprox: {
+      roundTripFrictionPct: 0.40,
+      netWinPctAtTarget: conservative ? conservative.netWinPct : null,
+      netLossPctAtStop: conservative ? conservative.netLossPct : null,
+      breakevenWinRatePct: conservative ? conservative.breakevenWinRatePct : null
+    },
+    interpretation: "The strategy must win roughly this share of barrier " +
+      "trades just to break even before spread/latency effects. It is " +
+      "unvalidated; do not tune parameters from session results."
+  };
+}
 function equity() {
   return state.cash + Object.entries(state.positions).reduce((sum, [symbol, p]) =>
     sum + p.qty * (symbols.get(symbol)?.lastPrice || p.lastPrice || p.entry), 0);
@@ -444,7 +490,8 @@ function writeReport() {
   const reportErrors = errors.slice();
   if (restPollErrors > 0) reportErrors.push({ type: "rest-quote-polling", count: restPollErrors, lastError: lastRestError });
   const report = {
-    schema: 2, mode: "paper", source: feedMode,
+    schema: 2, mode: "paper", validationStatus: "unvalidated",
+    costMath: costMath(), source: feedMode,
     intervalSeconds: INTERVAL_SECONDS, sessionStartedAt: new Date(startedAt).toISOString(),
     sessionEndedAt: new Date(now).toISOString(), requestedSessionSeconds: SESSION_SECONDS,
     feedStatus: {
@@ -486,7 +533,8 @@ function writeReport() {
       "REST ticker prices and bid/ask are reference/mark data only; they do not create synthetic candles or trading signals.",
       "Missing 5/15-second intervals are not filled; a new contiguous history of at least 30 closed bars is required before another entry can be considered.",
       "Estimated fee 0.10% and slippage 0.05% per side; actual fills and costs can differ.",
-      "The strategy is experimental, long-only, and not demonstrated profitable. Do not infer edge from a small sample.",
+      "UNVALIDATED: the strategy is experimental, long-only, and not demonstrated profitable. Do not infer edge from a small sample and do not tune parameters from session results.",
+      "costMath.breakevenWinRatePct is the win rate needed just to break even at the configured target/stop after simulated costs; spread, latency and adverse selection make the true requirement higher.",
       "A 5-second/15-second strategy can lose to fees, spread, latency and adverse selection even when direction is correct."
     ]
   };
@@ -502,7 +550,10 @@ function writeReport() {
   state.trades = state.trades.slice(-5000);
   state.lastSessionAt = report.sessionEndedAt;
   writeFileAtomic(STATE_PATH, JSON.stringify(state, null, 2) + "\n");
-  console.log(JSON.stringify({ intervalSeconds: INTERVAL_SECONDS, symbols: SYMBOLS.length,
+  console.log(JSON.stringify({ intervalSeconds: INTERVAL_SECONDS, validationStatus: "unvalidated",
+    breakevenWinRatePct: report.costMath.exactSimulatedFills.breakevenWinRatePct,
+    conservativeBreakevenWinRatePct: report.costMath.conservativeBarrierApprox.breakevenWinRatePct,
+    symbols: SYMBOLS.length,
     paperTrades: events.length, websocketMessages: socketMessages, restQuoteUpdates: restPolls,
     restQuoteErrors: restPollErrors, websocketDisabled: websocketDisabled,
     websocketEndpointsTried: websocketEndpointsTried, lastConnectedWebSocketEndpoint: lastConnectedWebSocketEndpoint,

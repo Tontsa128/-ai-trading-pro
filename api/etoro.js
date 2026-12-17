@@ -14,9 +14,54 @@ function positiveInteger(value, max) {
   return Number.isSafeInteger(number) && number > 0 && number <= max ? number : null;
 }
 
+const MAX_INSTRUMENT_IDS = 100;
+
+function clientKey(req) {
+  const headers = (req && req.headers) || {};
+  const forwarded = one(headers["x-forwarded-for"]).split(",")[0].trim();
+  if (forwarded) return forwarded;
+  const realIp = one(headers["x-real-ip"]).trim();
+  if (realIp) return realIp;
+  return (req && req.socket && req.socket.remoteAddress) || "unknown";
+}
+
 function createHandler(options = {}) {
   const env = options.env || process.env;
   const clientFactory = options.createClient || createEtoroClient;
+  // Best-effort in-memory rate limit. Serverless instances are ephemeral and
+  // may run in parallel, so this bounds abuse per warm instance rather than
+  // guaranteeing a global quota; the provider-side limit still applies.
+  const rateLimit = options.rateLimit || {};
+  const rateMax = Number.isInteger(rateLimit.max) && rateLimit.max > 0 ? rateLimit.max : 60;
+  const rateWindowMs = Number.isFinite(rateLimit.windowMs) && rateLimit.windowMs > 0 ? rateLimit.windowMs : 60000;
+  const now = typeof options.now === "function" ? options.now : Date.now;
+  const buckets = new Map();
+
+  function checkRateLimit(req, res) {
+    const at = now();
+    if (buckets.size > 10000) {
+      for (const [key, bucket] of buckets) if (at >= bucket.resetAt) buckets.delete(key);
+    }
+    const key = clientKey(req);
+    let bucket = buckets.get(key);
+    if (!bucket || at >= bucket.resetAt) {
+      bucket = { count: 0, resetAt: at + rateWindowMs };
+      buckets.set(key, bucket);
+    }
+    bucket.count++;
+    res.setHeader("X-RateLimit-Limit", String(rateMax));
+    res.setHeader("X-RateLimit-Remaining", String(Math.max(0, rateMax - bucket.count)));
+    if (bucket.count > rateMax) {
+      const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - at) / 1000));
+      res.setHeader("Retry-After", String(retryAfter));
+      res.status(429).json({
+        error: "Too many eToro read-only requests. Retry after the rate-limit window.",
+        retryAfterSeconds: retryAfter
+      });
+      return false;
+    }
+    return true;
+  }
 
   return async function etoroProxy(req, res) {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -29,6 +74,8 @@ function createHandler(options = {}) {
       res.setHeader("Allow", "GET");
       return res.status(405).json({ error: "Only GET is supported." });
     }
+
+    if (!checkRateLimit(req, res)) return;
 
     const apiKey = env.ETORO_API_KEY;
     const userKey = env.ETORO_USER_KEY;
@@ -53,8 +100,8 @@ function createHandler(options = {}) {
       } else if (action === "rates") {
         const raw = one(query.instrumentIds);
         const ids = raw.split(",").map(value => positiveInteger(value, Number.MAX_SAFE_INTEGER));
-        if (!raw || !ids.length || ids.length > 1000 || ids.some(id => id === null)) {
-          return res.status(400).json({ error: "One to one thousand valid instrument IDs are required." });
+        if (!raw || !ids.length || ids.length > MAX_INSTRUMENT_IDS || ids.some(id => id === null)) {
+          return res.status(400).json({ error: "One to one hundred valid instrument IDs are required." });
         }
         data = await client.getLiveBidAskRates(ids);
       } else if (action === "feed") {
@@ -150,3 +197,4 @@ function createHandler(options = {}) {
 module.exports = createHandler();
 module.exports.createHandler = createHandler;
 module.exports.positiveInteger = positiveInteger;
+module.exports.MAX_INSTRUMENT_IDS = MAX_INSTRUMENT_IDS;

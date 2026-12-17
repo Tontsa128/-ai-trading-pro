@@ -61,7 +61,47 @@ async function invoke(query, mockFetch, method) {
   const wrongMethod = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" }, undefined, "POST");
   assert.equal(wrongMethod.statusCode, 405);
 
-  console.log("Market proxy tests passed: no-cache live data, source failover, input allow-list, schema validation and method guard.");
+  // 429/418: stop at the first rate-limited source (the limit is IP-based,
+  // so trying the remaining hosts only extends it) and forward Retry-After.
+  let rateCalls = 0;
+  const rateLimited = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" }, async () => {
+    rateCalls++;
+    return { ok: false, status: 429, headers: { get: name => name === "retry-after" ? "17" : null }, json: async () => ({}) };
+  });
+  assert.equal(rateLimited.statusCode, 429);
+  assert.equal(rateCalls, 1, "rate-limited proxy must not hammer the backup sources");
+  assert.equal(rateLimited.headers["Retry-After"], "17", "upstream Retry-After must be forwarded");
+  assert.equal(rateLimited.body.retryAfterSeconds, 17);
+
+  const bannedNoHeader = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" },
+    async () => ({ ok: false, status: 418, json: async () => ({}) }));
+  assert.equal(bannedNoHeader.statusCode, 429, "Binance 418 IP ban maps to 429");
+  assert.ok(Number(bannedNoHeader.headers["Retry-After"]) > 0, "a default backoff is supplied without an upstream header");
+
+  // Time budget: hanging sources must not keep the client waiting past the
+  // configured budget (clients give up at 8-10 s; default budget is 7 s).
+  process.env.MARKET_PROXY_BUDGET_MS = "120";
+  process.env.MARKET_PROXY_PER_SOURCE_MS = "50";
+  try {
+    let hangCalls = 0;
+    const started = Date.now();
+    const timedOut = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "5m", limit: "10" },
+      (url, options) => new Promise((resolve, reject) => {
+        hangCalls++;
+        options.signal.addEventListener("abort", () => {
+          const error = new Error("aborted"); error.name = "AbortError"; reject(error);
+        });
+      }));
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed < 1000, "proxy must respect its total time budget, took " + elapsed + " ms");
+    assert.ok(hangCalls >= 1 && hangCalls <= 3, "at most the three known sources are tried");
+    assert.ok([502, 504].includes(timedOut.statusCode), "timeout fails closed, got " + timedOut.statusCode);
+  } finally {
+    delete process.env.MARKET_PROXY_BUDGET_MS;
+    delete process.env.MARKET_PROXY_PER_SOURCE_MS;
+  }
+
+  console.log("Market proxy tests passed: no-cache live data, source failover, input allow-list, schema validation, method guard, 429 backoff and time budget.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

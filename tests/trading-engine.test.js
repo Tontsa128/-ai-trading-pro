@@ -385,9 +385,9 @@ const confirmedWithOneHourContext = E.evaluateSignal(bearAnalysis, [
 assert.equal(confirmedWithOneHourContext.checklist.find(x => x.name.includes("Kaksi suurempaa aikaväliä")).ok, true,
   "1h context must not block when required 4h and 1d trends agree");
 
-assert.ok(dashboardSource.includes('getBars(symbol,"1h",300)') &&
-  dashboardSource.includes('getBars(symbol,"4h",300)') &&
-  dashboardSource.includes('getBars(symbol,"1d",300)'),
+assert.ok(dashboardSource.includes('getBars(symbol,"1h",500)') &&
+  dashboardSource.includes('getBars(symbol,"4h",500)') &&
+  dashboardSource.includes('getBars(symbol,"1d",500)'),
   "main dashboard fetches 1h, 4h and 1d confirmation data explicitly");
 assert.ok(dashboardSource.includes('bar.closeTime<=snapshotCloseTime'),
   "main dashboard aligns higher-timeframe candles to the selected candle close");
@@ -396,3 +396,116 @@ assert.ok(liveDashboardSource.includes('Promise.all(allTimeframes.map') &&
   liveDashboardSource.includes('bar.closeTime <= scalpSnapshot') &&
   liveDashboardSource.includes('TradingEngine.evaluateSignal(main, higher'),
   "live technical cards align one snapshot while the primary decision uses the canonical selected-interval engine");
+
+// --- Near-miss labelling, candle continuity, dropped-candle diagnostics,
+// breakeven cost math, backtest cost stress and EMA200 window stability ---
+{
+  const bars = [];
+  let prior = 100;
+  for (let i = 0; i < 274; i++) {
+    const close = 100 + i * 0.01 + Math.sin(i / 3) * 0.2;
+    bars.push({time: i * 3600000, closeTime: i * 3600000 + 3599999, open: prior,
+      high: Math.max(prior, close) + 0.15, low: Math.min(prior, close) - 0.15,
+      close, volume: 100});
+    prior = close;
+  }
+  const enriched = E.enrich(bars);
+  const analysis = E.analyzeSeries(enriched);
+  const market = {price: analysis.bar.close, bid: analysis.bar.close * 0.9999,
+    ask: analysis.bar.close * 1.0001, closeTime: Date.now()};
+  const buy = E.evaluateSignal(analysis, [analysis, analysis], market,
+    {capital: 1000, riskPct: 0.5, maxExposurePct: 20, feePct: 0.1, slippagePct: 0.05});
+  assert.equal(buy.direction, "BUY");
+  assert.equal(buy.nearMiss, false, "an actual BUY is never a near-miss");
+  assert.equal(buy.failedGateCount, buy.total - buy.passed);
+  assert.equal(buy.blockingCheckNames.length, buy.failedGateCount);
+  const wideSpread = E.evaluateSignal(analysis, [analysis, analysis],
+    {...market, bid: analysis.bar.close * 0.999, ask: analysis.bar.close * 1.001},
+    {capital: 1000, riskPct: 0.5, maxExposurePct: 20, feePct: 0.1, slippagePct: 0.05});
+  assert.equal(wideSpread.direction, "WAIT", "wide spread still blocks the trade");
+  assert.equal(wideSpread.failedGateCount, 1);
+  assert.equal(wideSpread.nearMiss, true,
+    "WAIT with bullish bias and one failed gate is a near-miss");
+  assert.equal(wideSpread.nearMissDirection, "BUY");
+  assert.deepEqual(wideSpread.blockingCheckNames, ["Osto/myyntihajonta enintään 0,15 %"]);
+
+  // Continuity: contiguous passes, a missing candle fails closed both with
+  // an explicit interval and with the interval inferred from the series.
+  assert.equal(E.checkCandleContinuity(bars, 3600000).ok, true);
+  assert.equal(E.checkCandleContinuity(bars).ok, true, "interval is inferred when not given");
+  const gapped = bars.filter((_, i) => i !== 270);
+  const gapCheck = E.checkCandleContinuity(gapped, 3600000);
+  assert.equal(gapCheck.ok, false, "a missing candle must fail continuity");
+  assert.equal(gapCheck.gaps.length, 1);
+  assert.equal(gapCheck.gaps[0].type, "gap");
+  assert.equal(gapCheck.gaps[0].missingCandles, 1);
+  assert.equal(E.checkCandleContinuity(gapped).ok, false,
+    "inferred interval also detects the gap");
+  const duplicated = [...bars.slice(0, 100), bars[99], ...bars.slice(100)];
+  assert.equal(E.checkCandleContinuity(duplicated, 3600000).ok, false,
+    "duplicate timestamps fail continuity");
+  assert.equal(E.checkCandleContinuity(bars.slice(0, 1), 3600000).ok, false,
+    "a single candle cannot prove continuity");
+  assert.equal(E.checkCandleContinuity([], 3600000).ok, false);
+
+  // Dropped-candle diagnostics count each reason without changing bars.
+  const diag = E.parseKlinesWithDiagnostics([
+    [0, "100", "101", "99", "100.5", "10", 3599999],
+    [0, "100", "101", "99", "100.5", "10", 3599999],
+    [3600000, "100.5", "102", "100", "101.5", "10", 7199999],
+    [7200000, "bad", "102", "100", "101.5", "10", 10799999],
+    [10800000, "101", "102", "100", "101.5", "10", 99999999999]
+  ], 20000000);
+  assert.equal(diag.bars.length, 2);
+  assert.deepEqual(diag.dropped, {unfinished: 1, invalid: 1, duplicate: 1, total: 3});
+  assert.equal(diag.received, 5);
+
+  // Breakeven barrier math (fast-paper target/stop audit numbers).
+  const audit = E.breakevenMath(0.65, 0.40, 0.40);
+  assert.ok(Math.abs(audit.netWinPct - 0.25) < 1e-9);
+  assert.ok(Math.abs(audit.netLossPct - 0.80) < 1e-9);
+  assert.ok(Math.abs(audit.breakevenWinRatePct - 76.19) < 0.01,
+    "0.65% target, 0.40% stop and 0.40pp friction need about 76% wins");
+  assert.ok(Math.abs(E.breakevenMath(0.65, 0.40, 0.30).breakevenWinRatePct - 66.67) < 0.01);
+  assert.equal(E.breakevenMath(0.30, 0.40, 0.40).breakevenWinRatePct, null,
+    "a target below round-trip friction can never break even");
+  assert.equal(E.breakevenMath(NaN, 0.40, 0.40), null, "invalid inputs fail closed");
+  assert.equal(E.breakevenMath(0.65, 0, 0.40), null);
+
+  // Backtest cost stress: multiplier scales fee, slippage and assumed
+  // spread; defaults preserve the previous behaviour.
+  const stressed = E.backtest(full, {...opts, higherSeries: [full, full], costMultiplier: 3});
+  assert.equal(stressed.costMultiplier, 3);
+  assert.ok(Math.abs(stressed.effectiveFeePct - opts.feePct * 3) < 1e-9);
+  assert.ok(Math.abs(stressed.roundTripCostPct - alignedBt.roundTripCostPct * 3) < 1e-9,
+    "3x stress triples the round-trip cost percentage");
+  assert.equal(alignedBt.costMultiplier, 1, "default cost multiplier is 1");
+  assert.equal(alignedBt.timeExitBars, 30, "default time exit stays 30 bars");
+  assert.equal(E.backtest(full, {...opts, higherSeries: [full, full],
+    costMultiplier: NaN}).costMultiplier, 1, "invalid multiplier falls back to 1x");
+  const windowed = E.backtest(full, {...opts, higherSeries: [full, full],
+    startIndex: 220, endIndex: 300});
+  assert.equal(windowed.endIndex, 300);
+  assert.ok(windowed.trades.every(t => t.entryTime <= full[300].time),
+    "no decision is taken at or after endIndex");
+
+  // EMA200 seed stability: a longer history window moves EMA200 less.
+  const long = [];
+  let longPrior = 80;
+  for (let i = 0; i < 1200; i++) {
+    const close = 80 + i * 0.02 + Math.sin(i / 5) * 0.3;
+    long.push({time: i * 3600000, closeTime: i * 3600000 + 3599999, open: longPrior,
+      high: Math.max(longPrior, close) + 0.1, low: Math.min(longPrior, close) - 0.1,
+      close, volume: 100});
+    longPrior = close;
+  }
+  const ema300 = E.enrich(long.slice(-300)).at(-1).ema200;
+  const ema500 = E.enrich(long.slice(-500)).at(-1).ema200;
+  const emaFull = E.enrich(long).at(-1).ema200;
+  assert.ok(Math.abs(ema500 - emaFull) < Math.abs(ema300 - emaFull),
+    "500-bar history is closer to the full-history EMA200 than 300 bars");
+  assert.ok(Math.abs(ema500 - emaFull) / emaFull < 0.001,
+    "500-bar EMA200 is within 0.1% of the 1200-bar value on this fixture");
+  console.log("OK: near-miss labelling, candle continuity, dropped-candle " +
+    "diagnostics, breakeven math, backtest cost stress and EMA200 stability.");
+}

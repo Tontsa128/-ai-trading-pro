@@ -24,6 +24,8 @@ const Engine = global.TradingEngine;
 if (!Engine || typeof Engine.evaluateSignal !== "function" ||
     typeof Engine.analyzeSeries !== "function" ||
     typeof Engine.parseKlines !== "function" ||
+    typeof Engine.parseKlinesWithDiagnostics !== "function" ||
+    typeof Engine.checkCandleContinuity !== "function" ||
     typeof Engine.enrich !== "function") {
   throw new Error("Canonical trading engine unavailable; refusing to run paper cycle.");
 }
@@ -34,6 +36,24 @@ const SLIPPAGE_PCT = 0.05;   // estimated slippage per side
 const RISK_PCT = 0.5;        // risk budget per entry, % of cash
 const MAX_EXPOSURE_PCT = 20; // max share of equity in one position
 const MAX_OPEN_POSITIONS = 3;
+// Aggregate exposure cap, derived from the existing per-position limits:
+// 3 positions x 20% = at most 60% of equity invested at once. This only
+// ever downsizes or blocks an entry; it never loosens a signal gate.
+// There is deliberately no drawdown kill-switch: no drawdown limit exists
+// in the current settings to derive one from, so drawdown is reported
+// every cycle and the limit remains a policy decision (see
+// docs/execution-spec.md).
+const MAX_TOTAL_EXPOSURE_PCT = MAX_OPEN_POSITIONS * MAX_EXPOSURE_PCT;
+// One history length for every timeframe so EMA200 warm-up (seed weight
+// about 0.7% at 500 bars vs about 5% at 300) is the same for the 1h
+// decision and the 4h/1d confirmations.
+const HISTORY_LIMIT = 500;
+const INTERVAL_MS = { "1h": 3600000, "4h": 14400000, "1d": 86400000 };
+// Continuity gate window: the trailing 220 bars are the minimum analysis
+// window the engine requires, so a gap inside them blocks new entries.
+// Older gaps are still reported but no longer block, because the trailing
+// window alone is a complete, contiguous analysis history.
+const CONTINUITY_GATE_BARS = 220;
 const INITIAL_CASH = 1000;
 // A 1h candle older than this means the feed is stale: record an error and
 // do not trade or advance the symbol's watermark.
@@ -106,6 +126,67 @@ function equityOf(state, prices = {}) {
   }, 0);
 }
 
+// Current invested share of equity, marked at the latest known prices
+// (falling back to each position's last price, then its entry).
+function portfolioExposure(state, prices = {}) {
+  const equity = equityOf(state, prices);
+  const exposureValue = Object.entries(state.positions).reduce((sum, [symbol, p]) => {
+    const mark = isFinitePositive(prices[symbol]) ? prices[symbol]
+      : isFinitePositive(p.lastPrice) ? p.lastPrice : p.entry;
+    return sum + p.qty * mark;
+  }, 0);
+  return {
+    equity, exposureValue,
+    exposurePct: equity > 0 ? exposureValue / equity * 100 : 0
+  };
+}
+
+// Cycle-level near-miss summary: which symbols almost passed and which
+// checklist conditions most often blocked a WAIT. Analysis only; the
+// counts never feed back into thresholds.
+function summarizeNearMisses(rows) {
+  const nearMissRows = rows.filter(r => r.nearMiss);
+  const byName = new Map();
+  for (const row of rows) {
+    if (row.signal !== "WAIT") continue;
+    for (const name of row.blockingCheckNames || []) {
+      if (!byName.has(name)) byName.set(name, { name, count: 0, symbols: [] });
+      const entry = byName.get(name);
+      entry.count += 1;
+      entry.symbols.push(row.symbol);
+    }
+  }
+  return {
+    nearMissCount: nearMissRows.length,
+    nearMissSymbols: nearMissRows.map(r => r.symbol),
+    mostCommonBlockingConditions: [...byName.values()]
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  };
+}
+
+// Per-timeframe candle continuity. A gap inside the trailing gate window
+// blocks new entries for the symbol (fail closed); exits of an existing
+// position are still evaluated because they only reduce risk.
+function dataQualityFor(engine, seriesByTimeframe, droppedCandles) {
+  const timeframes = {};
+  let entryBlocked = false;
+  for (const [timeframe, series] of Object.entries(seriesByTimeframe)) {
+    const intervalMs = INTERVAL_MS[timeframe];
+    const gateSeries = series.slice(-CONTINUITY_GATE_BARS);
+    const gate = engine.checkCandleContinuity(gateSeries, intervalMs);
+    const full = engine.checkCandleContinuity(series, intervalMs);
+    const gateStartIndex = series.length - gateSeries.length;
+    if (!gate.ok) entryBlocked = true;
+    timeframes[timeframe] = {
+      candles: series.length, gateCandles: gateSeries.length,
+      continuityOk: gate.ok, gaps: gate.gaps,
+      gapsOutsideGateWindow: full.gaps.filter(g => g.index < gateStartIndex).length,
+      droppedCandles: (droppedCandles && droppedCandles[timeframe]) || null
+    };
+  }
+  return { entryBlocked, gateBars: CONTINUITY_GATE_BARS, timeframes };
+}
+
 // Simulated BUY. The budget covers price + fee, so a fill can never spend
 // more cash than available or more than the exposure budget allows.
 function executeBuy(state, symbol, { ask, stop, target, requestedQty, maxBudget, nowMs, entryCandleTime }) {
@@ -174,7 +255,7 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
 
   for (const symbol of symbols) {
     try {
-      const { one, four, day, market } = await fetchSymbolData(symbol);
+      const { one, four, day, market, droppedCandles } = await fetchSymbolData(symbol);
       if (!Array.isArray(one) || !Array.isArray(four) || !Array.isArray(day) ||
           one.length < 220 || four.length < 220 || day.length < 220) {
         throw new Error("Not enough closed candles");
@@ -196,6 +277,17 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         feePct: FEE_PCT, slippagePct: SLIPPAGE_PCT
       });
       prices[symbol] = market.price;
+      const dataQuality = dataQualityFor(engine,
+        { "1h": one, "4h": four, "1d": day }, droppedCandles);
+      const gapBlocked = dataQuality.entryBlocked;
+      // A candle gap in the analysis window forces WAIT: indicators
+      // computed across missing candles must not open or signal-close a
+      // position. Stop/target exits below still run (risk reduction).
+      const effectiveSignal = gapBlocked ? "WAIT" : signal.direction;
+      const gapReason = gapBlocked
+        ? "Candle gap in the trailing " + CONTINUITY_GATE_BARS +
+          "-bar analysis window; signal forced to WAIT and no new entry (fail closed)"
+        : null;
       const lastSeen = Number(state.lastCandleTimeBySymbol[symbol] || 0);
       const newBars = one.filter(x => x.closeTime > lastSeen);
       let action = "NO_ACTION", reason = signal.reason;
@@ -203,8 +295,16 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
 
       if (position) {
         position.lastPrice = market.price;
+        const entryMs = Date.parse(position.entryTime || "");
         for (const closedBar of newBars) {
           if (closedBar.closeTime <= Number(position.entryCandleTime || 0)) continue;
+          // The entry fill happened part-way through one candle; that
+          // candle's high/low also covers the pre-entry part, which must
+          // not trigger an exit. OHLC cannot separate the two parts, so
+          // the entry-containing candle is skipped and the next candle's
+          // open/gap handling takes over.
+          if (Number.isFinite(entryMs) && Number.isFinite(closedBar.time) &&
+              closedBar.time < entryMs && entryMs <= closedBar.closeTime) continue;
           const outcome = resolvePaperExit(closedBar, position.stop, position.target);
           if (!outcome) continue;
           const sold = executeSell(state, symbol, {
@@ -216,7 +316,7 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
           }
           break;
         }
-        if (position && signal.direction === "SELL") {
+        if (position && effectiveSignal === "SELL") {
           const sold = executeSell(state, symbol, {
             price: market.bid, reason: "Confirmed bearish signal", timeMs: nowMs
           });
@@ -225,7 +325,12 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
             action = "PAPER_SELL"; reason = sold.trade.reason; position = null;
           }
         }
-        if (position) action = "HOLD";
+        if (position) {
+          action = "HOLD";
+          if (gapReason) reason = gapReason + "; existing position held, stop/target exits still checked";
+        }
+      } else if (gapBlocked) {
+        action = "BLOCKED"; reason = gapReason;
       } else if (signal.direction === "BUY") {
         if (bar.closeTime <= lastSeen) {
           // Same candle as the previous cycle: never enter twice on one
@@ -234,7 +339,17 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         } else if (Object.keys(state.positions).length >= MAX_OPEN_POSITIONS) {
           action = "BLOCKED"; reason = "Maximum " + MAX_OPEN_POSITIONS + " open paper positions";
         } else {
-          const budget = Math.min(state.cash, equityOf(state, prices) * MAX_EXPOSURE_PCT / 100);
+          const exposure = portfolioExposure(state, prices);
+          const aggregateBudget = exposure.equity * MAX_TOTAL_EXPOSURE_PCT / 100 -
+            exposure.exposureValue;
+          const perPositionBudget = exposure.equity * MAX_EXPOSURE_PCT / 100;
+          const budget = Math.min(state.cash, perPositionBudget, aggregateBudget);
+          if (!(aggregateBudget > 0)) {
+            action = "BLOCKED";
+            reason = "Aggregate exposure cap reached: " +
+              exposure.exposurePct.toFixed(1) + "% of equity invested (max " +
+              MAX_TOTAL_EXPOSURE_PCT + "%)";
+          } else {
           const bought = executeBuy(state, symbol, {
             ask: market.ask, stop: signal.stop, target: signal.target,
             requestedQty: signal.qty, maxBudget: budget,
@@ -243,21 +358,26 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
           if (bought.ok) {
             events.push(bought.trade);
             action = "PAPER_BUY";
-            reason = "Virtual purchase; estimated fee and slippage applied";
+            reason = "Virtual purchase; estimated fee and slippage applied" +
+              (budget === aggregateBudget && aggregateBudget < perPositionBudget
+                ? "; size capped by the " + MAX_TOTAL_EXPOSURE_PCT +
+                  "% aggregate exposure limit" : "");
           } else {
             action = "BLOCKED"; reason = bought.reason;
+          }
           }
         }
       }
 
       state.lastCandleTimeBySymbol[symbol] =
         Math.max(lastSeen, ...one.map(x => x.closeTime).filter(Number.isFinite));
-      state.stats.signals[signal.direction] = (state.stats.signals[signal.direction] || 0) + 1;
+      state.stats.signals[effectiveSignal] = (state.stats.signals[effectiveSignal] || 0) + 1;
       rows.push({
         symbol, price: market.price, change24hPct: market.change,
         spreadPct: signal.spreadPct, timeframe: "1h", confirmations: ["4h", "1d"],
         lastClosedCandleAt: new Date(bar.closeTime).toISOString(),
-        newClosedCandles: newBars.length, signal: signal.direction,
+        newClosedCandles: newBars.length, signal: effectiveSignal,
+        rawSignal: signal.direction, dataQuality,
         trendBias: signal.trendBias, higherBias: signal.higherBias,
         blockedBy: signal.blockingReasons,
         supportDistanceAtr: Number.isFinite(signal.supportDistanceAtr)
@@ -265,6 +385,10 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         resistanceDistanceAtr: Number.isFinite(signal.resistanceDistanceAtr)
           ? Number(signal.resistanceDistanceAtr.toFixed(3)) : null,
         passed: signal.passed, total: signal.total,
+        failedGateCount: signal.failedGateCount,
+        nearMiss: gapBlocked ? false : signal.nearMiss === true,
+        nearMissDirection: gapBlocked ? null : (signal.nearMissDirection || null),
+        blockingCheckNames: signal.blockingCheckNames || [],
         indicators: {
           rsi: bar.rsi, adx: bar.adx, atr: bar.atr, atrPct: bar.atrPct,
           ema9: bar.ema9, ema21: bar.ema21, ema50: bar.ema50, ema200: bar.ema200,
@@ -281,29 +405,40 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
   if (!rows.length) throw new Error("No symbol data was collected; state was not advanced");
 
   const equity = equityOf(state, prices);
+  const exposure = portfolioExposure(state, prices);
   state.peakEquity = Math.max(state.peakEquity, equity);
   const drawdownPct = state.peakEquity > 0
     ? Math.max(0, (state.peakEquity - equity) / state.peakEquity * 100) : 0;
   const report = {
     schema: 1, mode: "paper", cycleStartedAt: new Date(nowMs).toISOString(),
     cycleHours: 2, source: "Binance public Spot API", symbols: rows, errors,
+    nearMissSummary: summarizeNearMisses(rows),
     // Entries and exits in event order, as the README documents.
     newTrades: events, closedTrades: closed,
     portfolio: {
       initialCash: state.initialCash, cash: state.cash, equity,
       realizedPnl: state.realizedPnlTotal, drawdownPct,
+      peakEquity: state.peakEquity,
+      totalExposureValue: exposure.exposureValue,
+      totalExposurePct: exposure.exposurePct,
+      maxTotalExposurePct: MAX_TOTAL_EXPOSURE_PCT,
+      maxExposurePerPositionPct: MAX_EXPOSURE_PCT,
       openPositions: Object.keys(state.positions).length, positions: state.positions
     },
     notes: [
       "Simulated paper trades only; no real exchange orders.",
       "One decision per two-hour scheduled run, using 1h candles and 4h/1d confirmations.",
-      "Stops and targets are checked against every newly closed hourly candle since the previous successful cycle; if stop and target touch in the same candle, stop is assumed first. Intracandle fills remain approximate.",
+      "Stops and targets are checked against every newly closed hourly candle since the previous successful cycle, except the candle that contains the entry fill (its high/low partly predates the entry); if stop and target touch in the same candle, stop is assumed first. Intracandle fills remain approximate.",
+      "Near-miss means WAIT with a directional trend bias and at most two failed checklist gates. It is analysis only and never relaxes a gate.",
+      "A candle gap inside the trailing " + CONTINUITY_GATE_BARS + "-bar window of any timeframe forces WAIT and blocks new entries for that symbol (fail closed); stop/target exits still run.",
+      "Aggregate exposure is capped at " + MAX_TOTAL_EXPOSURE_PCT + "% of equity (" + MAX_OPEN_POSITIONS + " x " + MAX_EXPOSURE_PCT + "%). Drawdown is reported but has no kill-switch: no drawdown limit exists in the current settings to derive one from.",
       "No automatic parameter tuning; strategy changes require out-of-sample validation."
     ]
   };
   state.cycles.push({
     at: report.cycleStartedAt, errors: errors.length,
     signals: rows.reduce((o, r) => (o[r.signal] = (o[r.signal] || 0) + 1, o), {}),
+    nearMisses: rows.filter(r => r.nearMiss).length,
     equity, realizedPnl: state.realizedPnlTotal, closedTrades: closed.length
   });
   state.cycles = state.cycles.slice(-500);
@@ -340,17 +475,26 @@ async function fetchJson(urlPath) {
 }
 
 async function fetchSymbolData(symbol) {
-  const bars = async (interval, limit) => Engine.enrich(
-    Engine.parseKlines(
-      await fetchJson("/api/v3/klines?symbol=" + symbol + "&interval=" + interval + "&limit=" + limit),
-      Date.now()));
+  const bars = async (interval) => {
+    const parsed = Engine.parseKlinesWithDiagnostics(
+      await fetchJson("/api/v3/klines?symbol=" + symbol + "&interval=" + interval +
+        "&limit=" + HISTORY_LIMIT),
+      Date.now());
+    if (parsed.dropped.invalid > 0 || parsed.dropped.duplicate > 0) {
+      console.warn(symbol + " " + interval + ": dropped " + parsed.dropped.invalid +
+        " invalid and " + parsed.dropped.duplicate + " duplicate candles of " +
+        parsed.received + " received; continuity gate decides tradability.");
+    }
+    return { bars: Engine.enrich(parsed.bars), dropped: parsed.dropped };
+  };
   const [one, four, day, ticker, book] = await Promise.all([
-    bars("1h", 500), bars("4h", 300), bars("1d", 300),
+    bars("1h"), bars("4h"), bars("1d"),
     fetchJson("/api/v3/ticker/24hr?symbol=" + symbol),
     fetchJson("/api/v3/ticker/bookTicker?symbol=" + symbol)
   ]);
   return {
-    one, four, day,
+    one: one.bars, four: four.bars, day: day.bars,
+    droppedCandles: { "1h": one.dropped, "4h": four.dropped, "1d": day.dropped },
     market: {
       price: Number(ticker.lastPrice), closeTime: Number(ticker.closeTime),
       change: Number(ticker.priceChangePercent),
@@ -373,17 +517,45 @@ function renderMarkdown(report, state) {
     "- Virtual cash: " + state.cash.toFixed(2) + " USDT",
     "- Estimated equity: " + report.portfolio.equity.toFixed(2) + " USDT",
     "- Realized P/L: " + report.portfolio.realizedPnl.toFixed(2) + " USDT",
+    "- Drawdown from peak equity: " + Number(report.portfolio.drawdownPct || 0).toFixed(2) +
+      " % (reported only; no kill-switch limit is configured)",
+    "- Total exposure: " + Number(report.portfolio.totalExposurePct || 0).toFixed(1) +
+      " % of equity (aggregate cap " + report.portfolio.maxTotalExposurePct + " %)",
     "- Open positions: " + report.portfolio.openPositions,
     "- Collection errors: " + report.errors.length, "",
     "## Signals", "",
-    "| Pair | Price | 24h % | Signal | Action | RSI | ADX | Spread % |",
-    "|---|---:|---:|---|---|---:|---:|---:|"
+    "| Pair | Price | 24h % | Signal | Gates passed | Near-miss | Action | RSI | ADX | Spread % |",
+    "|---|---:|---:|---|---:|---|---|---:|---:|---:|"
   ];
   for (const r of report.symbols) {
     lines.push("| " + r.symbol + " | " + r.price + " | " + r.change24hPct + " | " +
-      r.signal + " | " + r.action + " | " + Number(r.indicators.rsi).toFixed(1) +
+      r.signal + " | " + r.passed + "/" + r.total + " | " +
+      (r.nearMiss ? "yes (" + r.nearMissDirection + ")" : "no") + " | " + r.action +
+      " | " + Number(r.indicators.rsi).toFixed(1) +
       " | " + Number(r.indicators.adx).toFixed(1) + " | " +
       Number(r.spreadPct).toFixed(3) + " |");
+  }
+  const nearMiss = report.nearMissSummary || { nearMissCount: 0, nearMissSymbols: [], mostCommonBlockingConditions: [] };
+  lines.push("", "## Near-miss analysis (analysis only, gates unchanged)", "");
+  lines.push("- Near-misses this cycle: " + nearMiss.nearMissCount +
+    (nearMiss.nearMissSymbols.length ? " (" + nearMiss.nearMissSymbols.join(", ") + ")" : ""));
+  lines.push("- Most common blocking conditions among WAIT symbols:");
+  lines.push(...(nearMiss.mostCommonBlockingConditions.length
+    ? nearMiss.mostCommonBlockingConditions.map(c =>
+        "  - " + c.name + ": " + c.count + " (" + c.symbols.join(", ") + ")")
+    : ["  - None"]));
+  const gapRows = report.symbols.filter(r => r.dataQuality && r.dataQuality.entryBlocked);
+  if (gapRows.length) {
+    lines.push("", "## Data gaps (fail closed)", "");
+    for (const r of gapRows) {
+      for (const [timeframe, q] of Object.entries(r.dataQuality.timeframes)) {
+        for (const gap of q.gaps) {
+          lines.push("- " + r.symbol + " " + timeframe + ": " + gap.type + ", " +
+            gap.missingCandles + " missing candle(s) before " +
+            new Date(gap.toTime).toISOString() + "; new entries blocked");
+        }
+      }
+    }
   }
   lines.push("", "## Errors", "");
   lines.push(...(report.errors.length
@@ -427,6 +599,8 @@ if (require.main === module) {
 }
 
 module.exports = {
-  SYMBOLS, FEE_PCT, SLIPPAGE_PCT, MAX_OPEN_POSITIONS,
-  blankState, normalizeState, equityOf, executeBuy, executeSell, runCycle
+  SYMBOLS, FEE_PCT, SLIPPAGE_PCT, MAX_OPEN_POSITIONS, MAX_EXPOSURE_PCT,
+  MAX_TOTAL_EXPOSURE_PCT, HISTORY_LIMIT, CONTINUITY_GATE_BARS,
+  blankState, normalizeState, equityOf, portfolioExposure, summarizeNearMisses,
+  dataQualityFor, executeBuy, executeSell, runCycle, renderMarkdown
 };

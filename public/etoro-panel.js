@@ -24,6 +24,12 @@
     var payload = await response.json();
     if (!response.ok) {
       if (payload && payload.configured === false) $("etoroState").textContent = "EI KONFIGUROITU";
+      if (response.status === 429) {
+        var retry = payload && Number(payload.retryAfterSeconds) > 0
+          ? Number(payload.retryAfterSeconds)
+          : Number(response.headers && response.headers.get && response.headers.get("retry-after")) || 60;
+        throw new Error("eToro-pyyntöraja täynnä (429). Odota noin " + retry + " s ennen uutta hakua.");
+      }
       throw new Error(payload && payload.error || "eToro API request failed.");
     }
     return payload.data;

@@ -30,8 +30,14 @@ function createEtoroStream(options = {}) {
   const onError = typeof options.onError === "function" ? options.onError : () => {};
   const schedule = options.setTimeout || setTimeout;
   const cancel = options.clearTimeout || clearTimeout;
-  const maxReconnectDelayMs = options.maxReconnectDelayMs ?? 30000;
-  const baseReconnectDelayMs = options.baseReconnectDelayMs ?? 1000;
+  const maxReconnectDelayMs = Number(options.maxReconnectDelayMs ?? 30000);
+  const baseReconnectDelayMs = Number(options.baseReconnectDelayMs ?? 1000);
+  // A NaN/negative delay would make setTimeout fire immediately and turn
+  // reconnects into a busy loop against the eToro endpoint.
+  if (!Number.isFinite(maxReconnectDelayMs) || maxReconnectDelayMs < 0 ||
+      !Number.isFinite(baseReconnectDelayMs) || baseReconnectDelayMs < 0) {
+    throw new RangeError("Invalid eToro WebSocket reconnect delay.");
+  }
   let socket = null, reconnectTimer = null, stopped = false, attempts = 0;
 
   function send(payload) {

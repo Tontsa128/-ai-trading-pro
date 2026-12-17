@@ -92,4 +92,71 @@ assert.ok(liveDashboard.includes('state.decision = null; state.decisionError = "
 assert.ok(liveDashboard.includes('state.decision = null; state.decisionError = "lasketaan uutta päätöstä valitulle parille."'),
   "symbol change must clear the previous decision");
 
-console.log("Dashboard tests passed: inline scripts parse, chart fallback is wired, and heuristic scores are not shown as win probabilities.");
+// --- Single dashboard owner: live layer owns signal/metrics/chart/status,
+// the inline script only runs the historical backtest. ---
+assert.ok(liveDashboard.includes("window.__rahasampoLiveOwner = true"),
+  "live layer must claim dashboard ownership synchronously on load");
+assert.ok(html.indexOf('src="./live-dashboard.js"') < html.indexOf("function liveOwnsDashboard"),
+  "live layer loads before the inline script so ownership is known before it can write");
+assert.ok(html.includes("function liveOwnsDashboard(){return window.__rahasampoLiveOwner===true;}") &&
+  html.includes("if(liveOwnsDashboard())return;") &&
+  html.includes("myToken!==refreshToken||liveOwnsDashboard()"),
+  "inline loader must not write live-owned elements while the live layer is active");
+assert.ok(html.includes('$("backtestRun").addEventListener("click",runHistoricalBacktest);'),
+  "historical backtest stays owned by the inline script");
+
+// --- Root dashboard is an archived redirect stub, not a second dashboard. ---
+const rootHtml = fs.readFileSync("index.html", "utf8");
+assert.ok(rootHtml.includes('http-equiv="refresh"') && rootHtml.includes("./public/index.html"),
+  "root index.html must redirect to the canonical public dashboard");
+assert.ok(!rootHtml.includes("TradingEngine") && !rootHtml.includes("live-dashboard") &&
+  !rootHtml.includes('id="signal"'),
+  "root index.html must not contain a second signal/dashboard implementation");
+
+// --- Performance: throttled renders, hidden-tab pause, REST de-duplication. ---
+assert.ok(liveDashboard.includes("function scheduleRender()") && liveDashboard.includes("250 - (Date.now() - state.lastRenderAt)"),
+  "WebSocket renders must be coalesced instead of redrawing on every trade tick");
+assert.ok(liveDashboard.includes('document.addEventListener("visibilitychange"') &&
+  liveDashboard.includes("document.hidden || restBackoffActive()"),
+  "background tabs must pause REST polling/rendering and catch up on return");
+assert.ok(liveDashboard.includes("var inFlight = new Map()") && liveDashboard.includes("return dedupe(url,"),
+  "identical in-flight REST requests must be de-duplicated");
+assert.ok(liveDashboard.includes("state.restBackoffUntil") && html.includes("marketBackoffUntil"),
+  "both dashboard layers must back off after HTTP 429 instead of retrying immediately");
+assert.ok(html.includes("inFlightJson") && html.includes("proxy.status===429"),
+  "inline fetch layer de-duplicates requests and does not bypass a 429 via direct hosts");
+
+// --- Accessibility / mobile. ---
+assert.equal((html.match(/<h1[ >]/g) || []).length, 1, "dashboard must have exactly one h1");
+assert.ok(html.includes('<h1 class="brand">'), "brand is the page h1");
+assert.ok(html.includes("<caption>") && html.includes('scope="col"'),
+  "backtest tables need captions and column scopes");
+assert.ok(html.includes('id="signal" class="signal wait" aria-live="polite"'),
+  "signal changes are announced via aria-live");
+assert.ok(liveDashboard.includes("setTextIfChanged(sig,"),
+  "aria-live signal text is written only when it actually changes");
+assert.ok(liveDashboard.includes("target.clientWidth") && html.includes("chartEl.clientWidth"),
+  "SVG chart viewBox follows the container so axis text stays readable on phones");
+
+// --- eToro panel collapsed by default; dead ai-learning removed. ---
+assert.ok(html.includes('<details id="etoroDetails">') && !html.includes('<details id="etoroDetails" open'),
+  "eToro panel is closed by default");
+assert.ok(!fs.existsSync("public/ai-learning.js") && !html.includes("ai-learning"),
+  "dead public/ai-learning.js is removed and unreferenced");
+
+// --- CSP report-only in vercel.json (enforcing would break inline/Plotly). ---
+const vercel = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
+const headerEntries = vercel.headers.flatMap(entry => entry.headers);
+const cspReportOnly = headerEntries.find(h => h.key === "Content-Security-Policy-Report-Only");
+assert.ok(cspReportOnly, "vercel.json must send a Content-Security-Policy-Report-Only header");
+assert.ok(!headerEntries.some(h => h.key === "Content-Security-Policy"),
+  "CSP must stay report-only until inline script/style and Plotly are addressed");
+for (const needle of ["default-src 'self'", "https://cdn.plot.ly", "wss://stream.binance.com:9443",
+    "wss://data-stream.binance.vision", "object-src 'none'", "frame-ancestors 'none'"]) {
+  assert.ok(cspReportOnly.value.includes(needle), "CSP report-only policy must include " + needle);
+}
+assert.equal(vercel.outputDirectory, "public", "Vercel still serves the canonical public dashboard");
+assert.equal(vercel.buildCommand, "node scripts/repair-mobile-chart.js",
+  "Vercel build still runs the (now check-only) dashboard verification");
+
+console.log("Dashboard tests passed: inline scripts parse, chart fallback is wired, single-owner/a11y/CSP guards hold, and heuristic scores are not shown as win probabilities.");

@@ -112,6 +112,40 @@ function response() {
   assert.match(res.headers["Cache-Control"], /no-store/,
     "eToro error responses must never receive public CDN caching");
 
+  // Instrument-ID cap: the panel asks for one quote at a time; 100 is ample
+  // and bounds the upstream payload a single request can trigger.
+  const hundredIds = Array.from({ length: 100 }, (_, i) => String(i + 1)).join(",");
+  res = response();
+  await handler({ method: "GET", query: { action: "rates", instrumentIds: hundredIds } }, res);
+  assert.equal(res.statusCode, 200, "100 instrument IDs are accepted");
+  res = response();
+  await handler({ method: "GET", query: { action: "rates", instrumentIds: hundredIds + ",101" } }, res);
+  assert.equal(res.statusCode, 400, "101 instrument IDs are rejected");
+
+  // Per-client in-memory rate limit (best-effort per warm serverless instance).
+  let clock = 1000000;
+  let limitedCalls = 0;
+  const throttled = createHandler({
+    env: { ETORO_API_KEY: "test", ETORO_USER_KEY: "test" },
+    rateLimit: { max: 2, windowMs: 60000 },
+    now: () => clock,
+    createClient: () => ({ searchInstruments: async () => { limitedCalls++; return { items: [] }; } })
+  });
+  const throttledReq = () => ({ method: "GET", headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" }, query: { action: "search", q: "BTC" } });
+  res = response(); await throttled(throttledReq(), res); assert.equal(res.statusCode, 200);
+  res = response(); await throttled(throttledReq(), res); assert.equal(res.statusCode, 200);
+  res = response(); await throttled(throttledReq(), res);
+  assert.equal(res.statusCode, 429, "third request inside the window is rate limited");
+  assert.ok(Number(res.headers["Retry-After"]) > 0, "rate limit response carries Retry-After");
+  assert.equal(res.body.retryAfterSeconds, Number(res.headers["Retry-After"]));
+  assert.equal(limitedCalls, 2, "rate-limited requests never reach the provider client");
+  res = response();
+  await throttled({ method: "GET", headers: { "x-forwarded-for": "198.51.100.9" }, query: { action: "search", q: "BTC" } }, res);
+  assert.equal(res.statusCode, 200, "a different client has its own bucket");
+  clock += 60001;
+  res = response(); await throttled(throttledReq(), res);
+  assert.equal(res.statusCode, 200, "the bucket resets after the window");
+
   const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
   const panelScript = fs.readFileSync(path.join(__dirname, "../public/etoro-panel.js"), "utf8");
   assert.ok(html.includes('id="etoroPanel"') && html.includes('src="./etoro-panel.js"'), "dashboard must load the separate eToro panel (relative path, subpath-safe)");

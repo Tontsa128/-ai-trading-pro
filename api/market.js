@@ -18,6 +18,29 @@ function one(value) {
   return value == null ? "" : String(value);
 }
 
+// Time budget: the browser clients give up after 8-10 s, so the proxy must
+// finish (success or failure) well inside that window instead of trying
+// three sources for 7 s each. Both limits can be tuned via the environment
+// (also used by tests); values are clamped to sane bounds.
+function budgetMs(name, fallback, min, max) {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0
+    ? Math.max(min, Math.min(max, Math.floor(value)))
+    : fallback;
+}
+
+function retryAfterSeconds(response) {
+  const raw = response && response.headers && typeof response.headers.get === "function"
+    ? response.headers.get("retry-after")
+    : null;
+  if (raw == null || raw === "") return null;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(3600, Math.ceil(seconds));
+  const dateMs = Date.parse(raw);
+  if (Number.isFinite(dateMs)) return Math.max(0, Math.min(3600, Math.ceil((dateMs - Date.now()) / 1000)));
+  return null;
+}
+
 function integer(value, min, max) {
   if (value === "") return null;
   if (!/^\d+$/.test(value)) return null;
@@ -67,11 +90,21 @@ module.exports = async function marketProxy(req, res) {
     }
   }
 
+  const totalBudgetMs = budgetMs("MARKET_PROXY_BUDGET_MS", 7000, 100, 15000);
+  const perSourceMs = budgetMs("MARKET_PROXY_PER_SOURCE_MS", 3500, 50, 7000);
+  const deadline = Date.now() + totalBudgetMs;
   let lastError = "No Binance data source responded.";
   let lastStatus = 502;
+  let lastRetryAfter = null;
   for (const origin of SOURCES) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      lastError = "Binance data request exceeded the proxy time budget.";
+      lastStatus = 504;
+      break;
+    }
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 7000);
+    const timeout = setTimeout(() => controller.abort(), Math.min(perSourceMs, remainingMs));
     try {
       const url = origin + ENDPOINTS[endpoint] + "?" + params.toString();
       const response = await fetch(url, {
@@ -91,16 +124,30 @@ module.exports = async function marketProxy(req, res) {
         res.setHeader("X-Market-Data-Source", new URL(origin).hostname);
         return res.status(200).json(payload);
       }
-      lastStatus = response.status === 418 || response.status === 429 ? 429 : 502;
+      if (response.status === 418 || response.status === 429) {
+        // Rate limiting is IP-based: hammering the remaining hosts from the
+        // same egress IP only extends the ban. Stop and tell the client how
+        // long to back off instead.
+        lastStatus = 429;
+        lastRetryAfter = retryAfterSeconds(response);
+        lastError = "Binance rate limit reached. Back off before retrying.";
+        break;
+      }
+      lastStatus = 502;
       lastError = "Binance source returned HTTP " + response.status + ".";
     } catch (error) {
       clearTimeout(timeout);
-      lastStatus = 502;
+      lastStatus = error && error.name === "AbortError" && Date.now() >= deadline ? 504 : 502;
       lastError = error && error.name === "AbortError"
         ? "Binance data request timed out."
         : "Unable to reach the Binance public market-data source.";
     }
   }
 
+  if (lastStatus === 429) {
+    const retryAfter = lastRetryAfter == null ? 5 : lastRetryAfter;
+    res.setHeader("Retry-After", String(retryAfter));
+    return res.status(429).json({ error: lastError, retryAfterSeconds: retryAfter });
+  }
   return res.status(lastStatus).json({ error: lastError });
 };
