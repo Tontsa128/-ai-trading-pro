@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+learning_v26.json
+validation/

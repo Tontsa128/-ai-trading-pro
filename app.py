@@ -260,13 +260,15 @@ def higher_tf_bias(symbol_code):
     bull = sum(v == "NOUSU" for v in result.values())
     bear = sum(v == "LASKU" for v in result.values())
 
-    if bull >= 3:
+    # A tie (e.g. 2-2) is not a bullish majority: it must stay EPÄSELVÄ
+    # so the signal context fails closed instead of inventing a direction.
+    if bull >= 3 and bull > bear:
         return "VAHVA NOUSU", result
-    if bear >= 3:
+    if bear >= 3 and bear > bull:
         return "VAHVA LASKU", result
-    if bull >= 2:
+    if bull >= 2 and bull > bear:
         return "NOUSU", result
-    if bear >= 2:
+    if bear >= 2 and bear > bull:
         return "LASKU", result
 
     return "EPÄSELVÄ", result
@@ -610,16 +612,30 @@ def learning_adjust(score, ai_temp):
         return score, "Oppiminen pois päältä"
 
     history = read_learning()
-    if not history:
+    if not isinstance(history, list) or not history:
         return score, "Ei vielä oppimishistoriaa"
 
     sig = feature_signature(ai_temp)
+    # The adjustment must push the score further in the recorded
+    # direction on a win and pull it back on a loss. Adding +2 for every
+    # win regardless of direction weakened MYY signals after MYY wins
+    # and strengthened them after MYY losses (exactly backwards).
+    direction_sign = {"OSTA": 1, "MYY": -1}.get(sig.get("direction"), 0)
+    if direction_sign == 0:
+        return score, "Oppiminen: ei suuntaa, ei säätöä"
     adjustment = 0
     matches = 0
 
     for item in history[-120:]:
+        if not isinstance(item, dict):
+            continue
         features = item.get("features", {})
+        if not isinstance(features, dict):
+            continue
         result = item.get("result")
+        # Opposite-direction history must never adjust this signal.
+        if features.get("direction") != sig.get("direction"):
+            continue
 
         similarity = 0
         for key in ["bias", "structure", "triangle", "direction"]:
@@ -629,9 +645,9 @@ def learning_adjust(score, ai_temp):
         if similarity >= 2:
             matches += 1
             if result == "win":
-                adjustment += 2
+                adjustment += 2 * direction_sign
             elif result == "loss":
-                adjustment -= 2
+                adjustment -= 2 * direction_sign
 
     adjustment = max(-12, min(12, adjustment))
 
@@ -783,7 +799,8 @@ def ai_engine(df):
     score, learn_note = learning_adjust(int(score), ai_temp)
     notes.append(learn_note)
 
-    if no_trade and alert == "EI":
+    if no_trade:
+        # The range filter applies even when a fast-reaction alert fires.
         score *= 0.6
         notes.append("Sivuttaismarkkina: signaalia leikataan")
 
@@ -796,12 +813,13 @@ def ai_engine(df):
             notes.append("Signaali estetty: vähintään yhden korkeamman aikavälin markkinadata tai indikaattorit eivät ole kelvollisia.")
         else:
             notes.append("Markkinasuunta on epäselvä. Päätös pidetään ODOTA-tilassa.")
-    elif alert == "NOPEA OSTA":
+    elif alert == "NOPEA OSTA" and final >= 38 and not no_trade and "LASKU" not in bias:
+        # A fast-reaction alert may only confirm a signal the score,
+        # higher-timeframe bias and range filter already support. It
+        # must not floor a weak/negative score to an actionable level.
         level = "⚡ NOPEA OSTA"
-        final = max(final, 58)
-    elif alert == "NOPEA MYY":
+    elif alert == "NOPEA MYY" and final <= -38 and not no_trade and "NOUSU" not in bias:
         level = "⚡ NOPEA MYY"
-        final = min(final, -58)
     elif final >= 65:
         level = "VAHVA OSTA"
     elif final >= 38:
@@ -836,6 +854,14 @@ def ai_engine(df):
         stop = None
         target = None
         direction = "ODOTA"
+
+    # Extreme ATR must not produce a non-positive stop/target price.
+    if stop is not None and (stop <= 0 or target <= 0):
+        stop = None
+        target = None
+        direction = "ODOTA"
+        level = "ODOTA"
+        notes.append("Stop/tavoite hylätty: ATR on liian suuri hintaan nähden.")
 
     rr = None
     if stop is not None and target is not None:

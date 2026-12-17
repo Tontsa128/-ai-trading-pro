@@ -161,7 +161,9 @@ def archive_pair(symbol: str, interval: str, output: Path, lookback_days: int, n
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("historical-data/binance"))
-    parser.add_argument("--lookback-days", type=int, default=180)
+    # Default must satisfy the >=220-day EMA 200 warm-up check below
+    # (and matches the documented 600-day archive window).
+    parser.add_argument("--lookback-days", type=int, default=600)
     args = parser.parse_args()
     if args.lookback_days < 220:
         parser.error("--lookback-days must be at least 220 so the 1d EMA 200 warm-up can be evaluated")
