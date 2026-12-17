@@ -47,6 +47,10 @@ Approved thresholds remain unchanged. The application does not submit exchange o
 
 `scripts/validate_live.py` fetches real closed 1h Spot klines for BTCUSDT, ETHUSDT and SOLUSDT from public Binance endpoints. It validates timestamps, gaps and OHLCV integrity before computing indicators and checking triangle trendline geometry across historical windows. It never substitutes generated candles; an unavailable or invalid data source fails the run. `.github/workflows/live-validation.yml` supports manual execution, a daily schedule and pull requests that change the indicator/live-validation files. The JSON report is retained as a workflow artifact.
 
+## Legacy cleanup
+
+The unused nested `gpt/` stub was removed from this integration branch after repository-wide code search found no callers and the module imported a `gpt_client` file that was not present. This cleanup does not remove a working AI feature; the deleted module was not wired into the application.
+
 ## Verification status
 
 - JavaScript root/browser indicator parity has been exercised in an isolated runtime over 480 rows and matched exactly.
