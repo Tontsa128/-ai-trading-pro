@@ -25,6 +25,58 @@ function integer(value, min, max) {
   return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
 }
 
+function finiteNumber(value) {
+  if ((typeof value !== "number" && typeof value !== "string") ||
+      (typeof value === "string" && value.trim() === "")) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function validKline(kline, nowMs) {
+  if (!Array.isArray(kline) || kline.length < 7) return false;
+  const openTime = finiteNumber(kline[0]);
+  const open = finiteNumber(kline[1]);
+  const high = finiteNumber(kline[2]);
+  const low = finiteNumber(kline[3]);
+  const close = finiteNumber(kline[4]);
+  const volume = finiteNumber(kline[5]);
+  const closeTime = finiteNumber(kline[6]);
+  if (![openTime, open, high, low, close, volume, closeTime].every(Number.isFinite)) return false;
+  if (!Number.isSafeInteger(openTime) || !Number.isSafeInteger(closeTime) ||
+      openTime < 0 || openTime > nowMs + 60000 || closeTime <= openTime) return false;
+  if (Math.min(open, high, low, close) <= 0 || volume < 0) return false;
+  return high >= Math.max(open, close, low) && low <= Math.min(open, close, high);
+}
+
+function validKlineSeries(payload, nowMs) {
+  if (!Array.isArray(payload) || payload.length === 0) return false;
+  let previousOpenTime = -1;
+  for (const kline of payload) {
+    if (!validKline(kline, nowMs)) return false;
+    const openTime = Number(kline[0]);
+    if (openTime <= previousOpenTime) return false;
+    previousOpenTime = openTime;
+  }
+  return true;
+}
+
+function validTicker(payload, nowMs) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const lastPrice = finiteNumber(payload.lastPrice);
+  const change = finiteNumber(payload.priceChangePercent);
+  const closeTime = finiteNumber(payload.closeTime);
+  return lastPrice !== null && lastPrice > 0 &&
+    change !== null && closeTime !== null &&
+    Number.isSafeInteger(closeTime) && closeTime >= 0 && closeTime <= nowMs + 60000;
+}
+
+function validBookTicker(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const bid = finiteNumber(payload.bidPrice);
+  const ask = finiteNumber(payload.askPrice);
+  return bid !== null && ask !== null && bid > 0 && ask >= bid;
+}
+
 module.exports = async function marketProxy(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   // Live prices and candles must never be served from a stale browser, CDN, or proxy cache.
@@ -81,14 +133,31 @@ module.exports = async function marketProxy(req, res) {
       });
       clearTimeout(timeout);
       if (response.ok) {
-        const payload = await response.json();
-        if ((endpoint === "klines" && !Array.isArray(payload)) ||
-            (endpoint !== "klines" && (!payload || typeof payload !== "object" || Array.isArray(payload)))) {
-          lastError = "Binance returned an unexpected response shape.";
+        let payload;
+        try {
+          payload = await response.json();
+        } catch (error) {
+          lastError = "Binance returned invalid JSON.";
+          lastStatus = 502;
+          continue;
+        }
+        const nowMs = Date.now();
+        const valid = endpoint === "klines" ? validKlineSeries(payload, nowMs)
+          : endpoint === "ticker24hr" ? validTicker(payload, nowMs)
+          : validBookTicker(payload);
+        if (!valid) {
+          lastError = "Binance returned malformed, invalid or non-monotonic market data.";
           lastStatus = 502;
           continue;
         }
         res.setHeader("X-Market-Data-Source", new URL(origin).hostname);
+        if (endpoint === "klines") {
+          const latest = payload[payload.length - 1];
+          res.setHeader("X-Latest-Candle-Close-Time", new Date(Number(latest[6])).toISOString());
+          res.setHeader("X-Latest-Candle-Age-Ms", String(Math.max(0, Date.now() - Number(latest[6]))));
+        } else if (endpoint === "ticker24hr") {
+          res.setHeader("X-Market-Event-Time", new Date(Number(payload.closeTime)).toISOString());
+        }
         return res.status(200).json(payload);
       }
       lastStatus = response.status === 418 || response.status === 429 ? 429 : 502;

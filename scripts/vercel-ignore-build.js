@@ -36,9 +36,12 @@ function isDeploymentRelevantPath(file) {
     importantRootFiles.has(file);
 }
 
-function shouldIgnoreBuild(ref, changedFiles, projectId = "") {
+function shouldIgnoreBuild(ref, changedFiles, projectId = "", environment = "") {
   if (projectId === DUPLICATE_VERCEL_PROJECT_ID) return true;
   if (ref === "paper-data") return true;
+  // Preview deployments are our independent PR verification environment.
+  // Always run their full build and regression tests, even for test-only changes.
+  if (environment === "preview") return false;
   return Array.isArray(changedFiles) && changedFiles.length > 0 &&
     changedFiles.every(file => isPaperTelemetryPath(file) || !isDeploymentRelevantPath(file));
 }
@@ -70,7 +73,7 @@ function main() {
     console.log("Skipping Vercel build because this commit only changes paper-trading state and report files.");
     process.exit(0);
   }
-  if (shouldIgnoreBuild(ref, files, projectId)) {
+  if (shouldIgnoreBuild(ref, files, projectId, process.env.VERCEL_ENV || "")) {
     console.log("Skipping Vercel build because this commit only changes documentation, tests, workflows, or non-deployed scripts.");
     process.exit(0);
   }

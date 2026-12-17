@@ -8,6 +8,18 @@ on:
   workflow_dispatch:
 
 jobs:
+  runner-smoke:
+    name: Verify hosted runner allocation (no checkout or downloads)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm runner started
+        run: |
+          echo "runner-allocation-ok"
+          echo "OS: $(uname -srm)"
+          echo "Node: $(node --version)"
+          echo "Python: $(python3 --version)"
+
   test:
     runs-on: ubuntu-24.04
     steps:

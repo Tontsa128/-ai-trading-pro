@@ -33,19 +33,19 @@
   }
 
   function cardHtml(tf, s) {
-    var side = s && s.side || "WAIT";
-    var cls = side === "BUY" ? "good" : side === "SELL" ? "bad" : "neutral";
-    var label = side === "BUY" ? "NOUSUPAINE" : side === "SELL" ? "LASKUPAINE" : "EI SELKEÄÄ SUUNTAA";
+    var candidateSide = s && s.candidateSide || "WAIT";
     var rawScore = s && Number.isFinite(s.score) ? s.score : null;
     var blocked = !!(s && s.gateReason);
-    var points = blocked ? "Suuntatieto estetty: reaaliaikaisen datan turvaehto ei täyty." :
+    var points = blocked ? "Tekninen seuranta estetty: reaaliaikaisen datan turvaehto ei täyty." :
       rawScore === null ? "Teknistä suuntapistettä ei voida laskea." :
-      "Tekninen suuntapiste " + num(side === "SELL" ? 100 - rawScore : rawScore, 0) + "/100. Ei kaupankäyntisignaali.";
+      "Tekninen suuntapiste " + num(candidateSide === "SELL" ? 100 - rawScore : rawScore, 0) + "/100. Ei kaupankäyntisignaali.";
     var momentumText = s && Number.isFinite(s.momentum) ? (s.momentum >= 0 ? "+" : "") + s.momentum.toLocaleString("fi-FI", {minimumFractionDigits:3,maximumFractionDigits:3}) + " %" : "—";
     var rsiValue = s && Number.isFinite(s.rsi) ? s.rsi.toLocaleString("fi-FI", {minimumFractionDigits:1,maximumFractionDigits:1}) : "—";
     var rsiText = "RSI " + rsiValue;
+    var adxValue = s && Number.isFinite(s.adx) ? s.adx.toLocaleString("fi-FI", {minimumFractionDigits:1,maximumFractionDigits:1}) : "—";
+    var adxText = "ADX " + adxValue;
     var emaText = s && s.ema === "9<21" ? "EMA 9 alle EMA 21" : s && s.ema === "9>21" ? "EMA 9 yli EMA 21" : "EMA-suhde ei saatavilla";
-    return '<div class="metric"><small>' + tf + ' · tekninen suunta</small><strong class="' + cls + '">' + label + '</strong><div class="sub" style="font-size:12px;margin-top:5px">' + points + '<br>' + emaText + ' · ' + rsiText + ' · momentti ' + momentumText + '</div></div>';
+    return '<div class="metric"><small>' + tf + ' · indikaattorit (ei päätös)</small><strong class="neutral">EI PÄÄTÖSTÄ</strong><div class="sub" style="font-size:12px;margin-top:5px">' + points + '<br>' + emaText + ' · ' + rsiText + ' · ' + adxText + ' · momentti ' + momentumText + '</div></div>';
   }
 
   function scoreFor(bars, livePrice) {
@@ -68,7 +68,9 @@
     var live = n(livePrice), mom = live !== null && live > 0 && p.close > 0 ? (live / p.close - 1) * 100 : null;
     if (mom !== null) score += Math.max(-7, Math.min(7, mom * 40));
     score = Math.max(1, Math.min(99, score));
-    return { score: score, side: score >= 65 ? "BUY" : score <= 35 ? "SELL" : "WAIT", rsi: b.rsi, adx: b.adx, ema: b.ema9 > b.ema21 ? "9>21" : "9<21", momentum: mom };
+    var candidateSide = score >= 65 ? "BUY" : score <= 35 ? "SELL" : "WAIT";
+    // This short-timeframe heuristic is diagnostic only. It can never create an actionable signal.
+    return { score: score, side: "WAIT", candidateSide: candidateSide, diagnosticOnly: true, rsi: b.rsi, adx: b.adx, ema: b.ema9 > b.ema21 ? "9>21" : "9<21", momentum: mom };
   }
 
   function currentGateReason() {
