@@ -11,13 +11,13 @@ async function run() {
     MONITOR_DB: {
       prepare(sql) {
         return {
+          async first() {
+            if (!written.length) return null;
+            return { id: 1, checked_at: written[0].args[0], overall_status: written[0].args[1], payload_json: written[0].args[2] };
+          },
           bind(...args) {
             return {
-              async run() { written.push({ sql, args }); return { success: true }; },
-              async first() {
-                if (!written.length) return null;
-                return { id: 1, checked_at: written[0].args[0], overall_status: written[0].args[1], payload_json: written[0].args[2] };
-              }
+              async run() { written.push({ sql, args }); return { success: true }; }
             };
           }
         };
