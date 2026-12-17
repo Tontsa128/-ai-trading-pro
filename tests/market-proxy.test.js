@@ -29,7 +29,7 @@ async function invoke(query, mockFetch, method) {
     async url => {
       calls.push(String(url));
       if (calls.length === 1) return { ok: false, status: 503, json: async () => ({}) };
-      return { ok: true, status: 200, json: async () => ({ symbol: "BTCUSDT", lastPrice: "65000" }) };
+      return { ok: true, status: 200, json: async () => ({ symbol: "BTCUSDT", lastPrice: "65000", priceChangePercent: "1.2", closeTime: Date.now() }) };
     }
   );
   assert.equal(fallback.statusCode, 200);
@@ -57,6 +57,31 @@ async function invoke(query, mockFetch, method) {
   const wrongShape = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
     async () => ({ ok: true, status: 200, json: async () => ({ unexpected: true }) }));
   assert.equal(wrongShape.statusCode, 502, "invalid upstream payload must fail closed");
+
+
+  const now = Date.now();
+  const validCandle = [Math.floor(now / 3600000) * 3600000 - 3600000, "100", "110", "95", "105", "12.5", Math.floor(now / 3600000) * 3600000 - 1];
+  const validKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [validCandle] }));
+  assert.equal(validKlines.statusCode, 200, "valid Binance OHLCV candles must pass");
+
+  const malformedCandle = validCandle.slice();
+  malformedCandle[2] = "99";
+  const invalidKline = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [malformedCandle] }));
+  assert.equal(invalidKline.statusCode, 502, "impossible OHLC geometry must fail closed");
+
+  const duplicateKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [validCandle, validCandle] }));
+  assert.equal(duplicateKlines.statusCode, 502, "duplicate candle timestamps must fail closed");
+
+  const invalidTicker = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({ lastPrice: "NaN", priceChangePercent: "1", closeTime: now }) }));
+  assert.equal(invalidTicker.statusCode, 502, "invalid ticker prices must fail closed");
+
+  const invalidBook = await invoke({ endpoint: "bookTicker", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({ bidPrice: "101", askPrice: "100" }) }));
+  assert.equal(invalidBook.statusCode, 502, "crossed order books must fail closed");
 
   const wrongMethod = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" }, undefined, "POST");
   assert.equal(wrongMethod.statusCode, 405);
