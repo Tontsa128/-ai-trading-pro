@@ -90,6 +90,8 @@ assert.ok(liveDashboard.includes('side: "WAIT", candidateSide: candidateSide, di
 assert.ok(liveDashboard.includes('EI PÄÄTÖSTÄ') && liveDashboard.includes('indikaattorit (ei päätös)') &&
   !liveDashboard.includes('side === "BUY" ? "NOUSUPAINE"'),
   "short-timeframe cards must never display a directional label that can be mistaken for a BUY/SELL decision");
+assert.ok(liveDashboard.includes('var adxText = "ADX " + adxValue') && liveDashboard.includes(" · \" + adxText + \" · momentti "),
+  "short-timeframe diagnostic cards must show the ADX measurement without presenting it as a decision");
 assert.ok(liveDashboard.includes('sig.direction !== "WAIT"') && liveDashboard.includes("currentGateReason()"),
   "chart BUY/SELL overlays must use the canonical decision and live freshness guards");
 assert.ok(liveDashboard.includes("txt + '</text>'") && !liveDashboard.includes("txt + ' ' + points + '/100p"),
