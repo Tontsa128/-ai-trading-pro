@@ -60,7 +60,7 @@ assert.ok(liveDashboard.includes("Tekninen suuntapiste") && liveDashboard.includ
   "technical direction scores are explicitly distinguished from canonical trading decisions");
 assert.ok(liveDashboard.includes("MYY / KEVENNÄ") && liveDashboard.includes("Myynti koskee vain jo omistamaasi omaisuutta"),
   "bearish spot guidance must not imply short-selling or invent a sell quantity");
-assert.ok(liveDashboard.includes('side === "SELL" ? 100 - rawScore : rawScore'),
+assert.ok(liveDashboard.includes('candidateSide === "SELL" ? 100 - rawScore : rawScore'),
   "bearish technical points must be oriented to the displayed direction");
 assert.ok(liveDashboard.includes("technicalItems") &&
   liveDashboard.includes('selectedInterval === "1h" ? ["4h", "1d"]') &&
