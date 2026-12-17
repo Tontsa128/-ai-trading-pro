@@ -83,4 +83,13 @@ const repairScript = fs.readFileSync("scripts/repair-mobile-chart.js", "utf8");
 assert.ok(repairScript.indexOf("live-signal-guards.js") < repairScript.indexOf("live-dashboard.js"),
   "Vercel build must load live signal guards before live dashboard code");
 
+assert.ok(!html.includes("load();runHistoricalBacktest();"),
+  "historical backtest must not auto-run on page load (it pages >100 API requests); it runs from its button");
+assert.ok(html.includes('$("backtestRun").addEventListener("click",runHistoricalBacktest);'),
+  "historical backtest must remain available from its button");
+assert.ok(liveDashboard.includes('state.decision = null; state.decisionError = "lasketaan uutta päätöstä valitulle aikavälille."'),
+  "interval change must clear the previous decision instead of relabeling it");
+assert.ok(liveDashboard.includes('state.decision = null; state.decisionError = "lasketaan uutta päätöstä valitulle parille."'),
+  "symbol change must clear the previous decision");
+
 console.log("Dashboard tests passed: inline scripts parse, chart fallback is wired, and heuristic scores are not shown as win probabilities.");

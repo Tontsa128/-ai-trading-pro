@@ -41,11 +41,6 @@ function createHandler(options = {}) {
 
     const query = req.query || {};
     const action = one(query.action);
-    if (action !== "rates") {
-      // Social/profile data changes more slowly; short CDN caching protects
-      // the provider's shared read quota. Live quotes remain no-store.
-      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
-    }
     let client;
     try {
       client = clientFactory({ apiKey, userKey });
@@ -129,6 +124,12 @@ function createHandler(options = {}) {
         return res.status(400).json({ error: "Unsupported eToro read-only action." });
       }
 
+      if (action !== "rates") {
+        // Social/profile data changes more slowly; short CDN caching protects
+        // the provider's shared read quota. Set it only on success so error
+        // responses are never cached. Live quotes remain no-store.
+        res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+      }
       return res.status(200).json({ source: "ETORO", action, data });
     } catch (error) {
       const message = String(error && error.message || "");

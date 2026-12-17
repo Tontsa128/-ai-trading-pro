@@ -109,6 +109,8 @@ function response() {
   await denied({ method: "GET", query: { action: "search", q: "BTC" } }, res);
   assert.equal(res.statusCode, 502);
   assert.equal(JSON.stringify(res.body).includes("test"), false, "credential values must never appear in proxy errors");
+  assert.match(res.headers["Cache-Control"], /no-store/,
+    "eToro error responses must never receive public CDN caching");
 
   const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
   const panelScript = fs.readFileSync(path.join(__dirname, "../public/etoro-panel.js"), "utf8");
