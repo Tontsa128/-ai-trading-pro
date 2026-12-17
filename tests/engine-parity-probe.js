@@ -23,7 +23,11 @@ if (Array.isArray(input)) {
   if (input.gateFixture) {
     const f = input.gateFixture;
     const result = engine.evaluateSignal(f.main, f.higher, f.market, f.options);
-    decision = result.direction;
+    decision = {
+      direction: result.direction, entry: result.entry, stop: result.stop, target: result.target,
+      qty: result.qty, notional: result.notional, riskCash: result.riskCash,
+      estimatedLoss: result.estimatedLoss, estimatedGain: result.estimatedGain
+    };
   }
   process.stdout.write(JSON.stringify({ indicators, decision }));
 }
