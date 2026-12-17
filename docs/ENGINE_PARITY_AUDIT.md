@@ -28,7 +28,7 @@ The Python cross-language test creates a deterministic 480-candle OHLCV series, 
 
 ## Signal-gate alignment
 
-The Streamlit path uses hard BUY/SELL/WAIT gates in addition to its diagnostic score and pattern explanations. The diagnostic score is not a probability and cannot override a failed hard gate.
+The Streamlit path uses hard BUY/SELL/WAIT gates in addition to its diagnostic score and pattern explanations. The diagnostic score is not a probability and cannot override a failed hard gate. Triangle detection now lives in `radar_indicators.py` so both the app and live-validation script use the same fitted trendline calculation. The chart draws the fitted resistance and support lines across the full pattern window instead of displaying them as horizontal levels.
 
 The aligned gate contract includes:
 
@@ -42,6 +42,10 @@ The aligned gate contract includes:
 - Python BUY sizing is compared against JavaScript risk sizing. SELL is a spot-only reduce/avoid indication and never creates a short position or quantity.
 
 Approved thresholds remain unchanged. The application does not submit exchange orders. Quantity is an estimate; exchange lot-size and minimum-notional filters are not represented as a guarantee of executable order size.
+
+## Live Binance validation
+
+`scripts/validate_live.py` fetches real closed 1h Spot klines for BTCUSDT, ETHUSDT and SOLUSDT from public Binance endpoints. It validates timestamps, gaps and OHLCV integrity before computing indicators and checking triangle trendline geometry across historical windows. It never substitutes generated candles; an unavailable or invalid data source fails the run. `.github/workflows/live-validation.yml` supports manual execution, a daily schedule and pull requests that change the indicator/live-validation files. The JSON report is retained as a workflow artifact.
 
 ## Verification status
 
