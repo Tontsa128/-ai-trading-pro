@@ -372,32 +372,48 @@ class JavaScriptDecisionParityTests(unittest.TestCase):
             "volume_ratio": 0.8,
         }
         higher = {"4h": "NOUSU", "1d": "NOUSU"}
-        for spread, expected in ((0.08, "BUY"), (0.16, "WAIT")):
-            bid = 110.0 * (1 - spread / 200)
-            ask = 110.0 * (1 + spread / 200)
+        fixtures = [
+            ("BUY", bar, {"4h": "NOUSU", "1d": "NOUSU"}, 0.08, 110.0, 90.0, 112.0),
+            ("WAIT", bar, {"4h": "NOUSU", "1d": "NOUSU"}, 0.16, 110.0, 90.0, 112.0),
+            ("SELL", {
+                "close": 90.0, "ema9": 91.0, "ema21": 92.0, "ema50": 95.0,
+                "ema200": 100.0, "rsi": 40.0, "macd_hist": -0.4, "atr": 2.0,
+                "atr_pct": 1.8, "adx": 25.0, "pdi": 15.0, "mdi": 30.0,
+                "volume_ratio": 0.8,
+            }, {"4h": "LASKU", "1d": "LASKU"}, 0.08, 90.0, 88.0, 110.0),
+        ]
+        for expected, fixture_bar, higher, spread, price, support, resistance in fixtures:
+            bid = price * (1 - spread / 200)
+            ask = price * (1 + spread / 200)
             market = {
-                "bid": bid, "ask": ask, "price": 110.0,
+                "bid": bid, "ask": ask, "price": price,
                 "closeTime": int(pd.Timestamp.now(tz="UTC").timestamp() * 1000),
             }
+            bearish = expected == "SELL"
             main = {
                 "bar": {
-                    "close": bar["close"], "ema9": bar["ema9"], "ema21": bar["ema21"],
-                    "ema50": bar["ema50"], "ema200": bar["ema200"], "rsi": bar["rsi"],
-                    "macdHist": bar["macd_hist"], "atr": bar["atr"], "atrPct": bar["atr_pct"],
-                    "adx": bar["adx"], "pdi": bar["pdi"], "mdi": bar["mdi"],
-                    "volumeRatio": bar["volume_ratio"],
+                    "close": fixture_bar["close"], "ema9": fixture_bar["ema9"], "ema21": fixture_bar["ema21"],
+                    "ema50": fixture_bar["ema50"], "ema200": fixture_bar["ema200"], "rsi": fixture_bar["rsi"],
+                    "macdHist": fixture_bar["macd_hist"], "atr": fixture_bar["atr"], "atrPct": fixture_bar["atr_pct"],
+                    "adx": fixture_bar["adx"], "pdi": fixture_bar["pdi"], "mdi": fixture_bar["mdi"],
+                    "volumeRatio": fixture_bar["volume_ratio"],
                 },
-                "checks": {"bias": "bull", "bull": [], "bear": []}, "longCore": True, "shortCore": False,
-                "overextended": False, "highVolatility": False, "support": 90.0,
-                "resistance": 112.0, "high": {"length": 300},
+                "checks": {"bias": "bear" if bearish else "bull", "bull": [], "bear": []},
+                "longCore": not bearish, "shortCore": bearish,
+                "overextended": False, "highVolatility": False, "support": support,
+                "resistance": resistance, "high": {"length": 300},
             }
             js_input = {
                 "bars": [],
                 "gateFixture": {
                     "main": main,
-                    "higher": [{"checks": {"bias": "bull"}}, {"checks": {"bias": "bull"}}],
+                    "higher": [{"checks": {"bias": higher["4h"].lower().replace("nousu", "bull").replace("lasku", "bear")}},
+                               {"checks": {"bias": higher["1d"].lower().replace("nousu", "bull").replace("lasku", "bear")}}],
                     "market": market,
-                    "options": {"feePct": 0.10, "slippagePct": 0.05, "minRewardCostMultiple": 1.5},
+                    "options": {
+                        "feePct": 0.10, "slippagePct": 0.05, "minRewardCostMultiple": 1.5,
+                        "capital": 1000.0, "riskPct": 0.5, "maxExposurePct": 25.0,
+                    },
                 },
             }
             process = subprocess.run(
@@ -408,11 +424,27 @@ class JavaScriptDecisionParityTests(unittest.TestCase):
             self.assertEqual(process.returncode, 0, process.stderr)
             javascript = json.loads(process.stdout)["decision"]
             python, _ = evaluate_signal_gates(
-                bar, higher, spread, 110.0, 1000.0, 300, 90.0, 112.0,
+                fixture_bar, higher, spread, price, 1000.0, 300, support, resistance,
                 fee_pct=0.10, slippage_pct=0.05, min_reward_cost_multiple=1.5,
             )
-            self.assertEqual(javascript, expected)
+            self.assertEqual(javascript["direction"], expected)
             self.assertEqual(python, expected)
+            if expected == "BUY":
+                risk = calculate_spot_position(
+                    "BUY", price, price - 1.5 * fixture_bar["atr"], price + 2.5 * fixture_bar["atr"],
+                    1000.0, 0.5, 25.0, 0.10, 0.05, spread,
+                )
+                for js_key, py_key in (
+                    ("qty", "quantity"), ("notional", "notional_usdt"),
+                    ("estimatedLoss", "estimated_loss_usdt"), ("estimatedGain", "estimated_gain_usdt"),
+                ):
+                    self.assertTrue(np.isclose(javascript[js_key], risk[py_key], rtol=1e-10, atol=1e-10),
+                                    f"{js_key} differs: JS={javascript[js_key]}, Python={risk[py_key]}")
+            if expected == "SELL":
+                self.assertEqual(javascript["qty"], 0)
+                self.assertEqual(calculate_spot_position(
+                    "SELL", price, None, None, 1000.0, 0.5, 25.0, 0.10, 0.05, spread
+                )["quantity"], 0)
 
 
 if __name__ == "__main__":
