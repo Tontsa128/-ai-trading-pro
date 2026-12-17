@@ -5,6 +5,8 @@
 global.window = global;
 require("../public/trading-engine.js");
 const E = global.TradingEngine;
+const HybridShadow = require("./hybrid-shadow-model.js");
+const { normalizeMarketSnapshot } = require("./market-snapshot.js");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -103,6 +105,25 @@ function buildOutcome(signal, horizonHours, futureClose, futureCloseTime) {
     metricType: "signal_value_not_executable_trade_pnl",
   };
 }
+function buildDataFreshness(options = {}) {
+  const errors = Array.isArray(options.errors) ? options.errors : [];
+  const quoteAges = Array.isArray(options.quoteAges) ? options.quoteAges : [];
+  const candleAges = Array.isArray(options.candleAges) ? options.candleAges : [];
+  const symbolCount = Math.max(1, Number(options.symbolCount) || SYMBOLS.length);
+  const fresh = errors.length === 0 &&
+    quoteAges.length === symbolCount && quoteAges.every(age => Number.isFinite(age) && age >= 0 && age <= 30000) &&
+    candleAges.length === symbolCount && candleAges.every(age => Number.isFinite(age) && age >= 0 && age <= 2 * 60 * 60 * 1000);
+  return {
+    status: fresh ? "fresh" : "stale-or-partial",
+    lastRunStartedAtUtc: options.startedAtUtc || null,
+    lastSuccessfulRunAtUtc: fresh ? (options.generatedAtUtc || null) : (options.previousLastSuccessfulAtUtc || null),
+    maxQuoteAgeMs: quoteAges.length ? Math.max(...quoteAges) : null,
+    maxCandleAgeMs: candleAges.length ? Math.max(...candleAges) : null,
+    freshQuoteLimitMs: 30000,
+    freshCandleLimitMs: 2 * 60 * 60 * 1000
+  };
+}
+
 function summarize(outcomes) {
   const result = {};
   for (const horizon of HORIZONS) {
@@ -150,15 +171,13 @@ async function getBars(symbol, interval, limit) {
   return E.enrich(E.parseKlines(raw, Date.now()));
 }
 async function getMarket(symbol) {
+  const requestStartedAtMs = Date.now();
   const [ticker, book] = await Promise.all([
     getJson("/api/v3/ticker/24hr?symbol=" + symbol),
     getJson("/api/v3/ticker/bookTicker?symbol=" + symbol)
   ]);
-  const market = { price: Number(ticker.lastPrice), closeTime: Number(ticker.closeTime), bid: Number(book.bidPrice), ask: Number(book.askPrice), change24hPct: Number(ticker.priceChangePercent) };
-  if (![market.price, market.closeTime, market.bid, market.ask].every(Number.isFinite) || market.price <= 0 || market.bid <= 0 || market.ask < market.bid) {
-    throw new Error("Invalid or stale market quote");
-  }
-  return market;
+  const receivedAtMs = Date.now();
+  return normalizeMarketSnapshot(ticker, book, requestStartedAtMs, receivedAtMs);
 }
 function readJsonl(file) {
   if (!fs.existsSync(file)) return [];
@@ -186,10 +205,16 @@ async function run(dataDir) {
   const errors = [];
   const signals = readJsonl(signalsFile);
   const outcomes = readJsonl(outcomesFile);
+  const previousSummary = fs.existsSync(path.join(dataDir, "summary.json"))
+    ? JSON.parse(fs.readFileSync(path.join(dataDir, "summary.json"), "utf8")) : null;
   const knownSignals = new Set(signals.map(x => x.signalId));
   const knownOutcomes = new Set(outcomes.map(x => x.signalId + "|" + x.horizonHours));
   const newSignals = [];
   const newOutcomes = [];
+  // Train strictly on outcomes that existed before this run; current-run labels are never fed back.
+  const shadowModel = HybridShadow.trainShadowModel(signals, outcomes);
+  const quoteAges = [];
+  const candleAges = [];
   const runStartedAt = new Date().toISOString();
 
   for (const symbol of SYMBOLS) {
@@ -202,11 +227,17 @@ async function run(dataDir) {
       if (one.length < 220 || four.length < 220 || day.length < 220) throw new Error("At least 220 closed candles are required on all timeframes");
       const main = E.analyzeSeries(one);
       const signalCandle = main.bar;
+      const candleAgeMs = evaluationNowMs - signalCandle.closeTime;
+      if (!Number.isFinite(candleAgeMs) || candleAgeMs < -5000 || candleAgeMs > 2 * 60 * 60 * 1000) {
+        throw new Error("Latest closed 1h candle is stale or has a future timestamp.");
+      }
+      candleAges.push(Math.max(0, candleAgeMs));
       const alignedFour = four.filter(bar => bar.closeTime <= signalCandle.closeTime);
       const alignedDay = day.filter(bar => bar.closeTime <= signalCandle.closeTime);
       if (alignedFour.length < 220 || alignedDay.length < 220) throw new Error("Insufficient higher-timeframe candles aligned to the signal close");
       const higher = [E.analyzeSeries(alignedFour), E.analyzeSeries(alignedDay)];
       const evaluated = E.evaluateSignal(main, higher, market, { feePct: FEE_PER_SIDE_PCT, slippagePct: 0.05 });
+      quoteAges.push(Math.max(0, evaluationNowMs - market.closeTime));
       const watchDirection = deriveWatchDirection(evaluated);
       const id = hash(symbol + "|" + signalCandle.closeTime);
       if (!knownSignals.has(id)) {
@@ -222,6 +253,10 @@ async function run(dataDir) {
           price: market.price,
           bid: market.bid,
           ask: market.ask,
+          quoteObservedAtUtc: new Date(market.quoteObservedAtMs).toISOString(),
+          lastTradeTimeUtc: new Date(market.lastTradeTime).toISOString(),
+          quoteFreshnessBasis: market.quoteFreshnessBasis,
+          quoteSnapshotLatencyMs: market.quoteSnapshotLatencyMs,
           spreadPct: evaluated.spreadPct,
           change24hPct: market.change24hPct,
           signalDirection: evaluated.direction,
@@ -242,8 +277,13 @@ async function run(dataDir) {
           },
           feePerSidePct: FEE_PER_SIDE_PCT,
           confidenceDefinition: "checklist pass percentage; diagnostic completeness only, not a probability of success",
-          metricType: "signal_value_not_executable_trade_pnl"
+          metricType: "signal_value_not_executable_trade_pnl",
+          engineVersion: E.version || "unknown",
+          engineCommitSha: process.env.GITHUB_SHA || null,
+          quoteAgeMs: Math.max(0, evaluationNowMs - market.closeTime),
+          candleAgeMs: Math.max(0, candleAgeMs)
         };
+        record.hybridShadow = HybridShadow.predictShadow(shadowModel, record);
         newSignals.push(record);
         knownSignals.add(id);
       }
@@ -270,11 +310,35 @@ async function run(dataDir) {
   appendJsonl(signalsFile, newSignals);
   appendJsonl(outcomesFile, newOutcomes);
   const allOutcomes = outcomes.concat(newOutcomes);
+  const generatedAtUtc = new Date().toISOString();
+  const dataFreshness = buildDataFreshness({
+    errors, quoteAges, candleAges, symbolCount: SYMBOLS.length,
+    startedAtUtc: runStartedAt, generatedAtUtc,
+    previousLastSuccessfulAtUtc: previousSummary && (
+      (previousSummary.dataFreshness && previousSummary.dataFreshness.lastSuccessfulRunAtUtc) ||
+      (previousSummary.mode === "forward_signal_evaluation" &&
+       Array.isArray(previousSummary.errors) && previousSummary.errors.length === 0
+        ? previousSummary.generatedAtUtc : null)
+    )
+  });
   const summary = {
     schema: 1,
-    generatedAtUtc: new Date().toISOString(),
+    generatedAtUtc,
     mode: "forward_signal_evaluation",
     metricType: "signal_value_not_executable_trade_pnl",
+    engineVersion: E.version || "unknown",
+    engineCommitSha: process.env.GITHUB_SHA || null,
+    dataFreshness,
+    hybridShadowModel: {
+      version: shadowModel.version,
+      ready: shadowModel.ready,
+      samples: shadowModel.samples,
+      positiveSamples: shadowModel.positiveSamples,
+      negativeSamples: shadowModel.negativeSamples,
+      trainingDataThroughUtc: shadowModel.trainingDataThroughUtc,
+      performance: HybridShadow.summarizeShadowPerformance(signals.concat(newSignals), allOutcomes),
+      note: shadowModel.note
+    },
     symbols: SYMBOLS,
     horizonsHours: HORIZONS,
     feesPerSidePct: FEE_PER_SIDE_PCT,
@@ -306,4 +370,4 @@ if (require.main === module) {
   run(dataDir).catch(error => { console.error(error); process.exitCode = 1; });
 }
 
-module.exports = { netReturnPct, directionalGrossPct, randomBaselineMean, deriveWatchDirection, isNearMiss, buildOutcome, summarize, findFutureClose };
+module.exports = { netReturnPct, directionalGrossPct, randomBaselineMean, deriveWatchDirection, isNearMiss, buildOutcome, summarize, findFutureClose, buildDataFreshness };

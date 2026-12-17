@@ -3,7 +3,7 @@
 // Point-in-time diagnostics for the canonical Spot decision engine.
 // Reads only archived, closed Binance candles. Never places orders or tunes rules.
 global.window = global;
-require("../trading-engine.js");
+require("../public/trading-engine.js");
 const E = global.TradingEngine;
 const fs = require("node:fs");
 const path = require("node:path");
@@ -150,7 +150,14 @@ function evaluateArchive(symbol, dataDir) {
     canonicalLongOnlySpotBacktest: {
       trades: backtest.count, wins: backtest.wins, winRatePct: backtest.winRate,
       netPnlUsdt: backtest.netPnl, netReturnPct: backtest.netPct,
-      maxDrawdownPct: backtest.maxDrawdownPct, profitFactor: Number.isFinite(backtest.profitFactor) ? backtest.profitFactor : null,
+      maxDrawdownPct: backtest.maxDrawdownPct,
+      maxDrawdownPeakEquityUsdt: backtest.maxDrawdownPeakEquity,
+      maxDrawdownTroughEquityUsdt: backtest.maxDrawdownTroughEquity,
+      maxDrawdownPeakAt: backtest.maxDrawdownPeakAt,
+      maxDrawdownTroughAt: backtest.maxDrawdownTroughAt,
+      equityCurvePoints: Array.isArray(backtest.equityCurve) ? backtest.equityCurve.length : 0,
+      equityCurve: Array.isArray(backtest.equityCurve) ? backtest.equityCurve : [],
+      profitFactor: Number.isFinite(backtest.profitFactor) ? backtest.profitFactor : null,
       startCapitalUsdt: backtest.startCapital, endEquityUsdt: backtest.endEquity
     },
     sameWindowBaselines: {
@@ -165,6 +172,7 @@ function evaluateArchive(symbol, dataDir) {
     notes: [
       "Production signal rules and thresholds are unchanged.",
       "SELL counts are theoretical directional signals; the canonical historical trade simulation remains long-only Spot.",
+      "Maximum drawdown uses net mark-to-market equity at every closed candle while a position is open, including estimated entry and exit friction.",
       "Historical spread is assumed, not measured from archived order-book snapshots.",
       "Every higher-timeframe candle is selected only when its close timestamp is at or before the 1h decision candle close.",
       "This is exploratory in-sample diagnostics, not proof of profitability and not a parameter-tuning target."
@@ -175,8 +183,10 @@ function evaluateArchive(symbol, dataDir) {
 function run(dataDir, outputFile) {
   const results = SYMBOLS.map(symbol => evaluateArchive(symbol, dataDir));
   const report = {
-    schema: 1,
+    schema: 2,
     generatedAtUtc: new Date().toISOString(),
+    engineVersion: E.version || "unknown",
+    engineCommitSha: process.env.GITHUB_SHA || null,
     source: "paper-data/historical-data/binance",
     symbols: SYMBOLS,
     requiredTimeframes: ["1h", "4h", "1d"],

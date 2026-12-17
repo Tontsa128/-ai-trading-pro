@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node scripts/repair-mobile-chart.js",
+  "buildCommand": "node scripts/repair-mobile-chart.js && npm test && python3 -m unittest discover -s tests -p 'test_*.py' -v",
   "installCommand": null,
   "outputDirectory": "public",
   "ignoreCommand": "node scripts/vercel-ignore-build.js",

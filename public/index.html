@@ -78,6 +78,16 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
   <h3>Tärkeät hintatasot</h3><div id="levels" class="sub">Ei vielä saatavilla.</div>
  </aside>
 </div>
+<section class="panel" style="margin-top:12px">
+ <div class="section-title"><h3 style="margin:0">Hybrid Research — lisäanalyysi (suljetut kynttilät)</h3><span class="pill">Ei muuta OSTA / ODOTA / MYY -päätöstä</span></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:10px">
+  <div><strong>Price Action</strong><div id="patternState" class="pill">ODOTETAAN DATAA</div><div id="patternResults" class="sub" style="white-space:pre-line">Kynttiläkuvioita ei ole vielä analysoitu.</div></div>
+  <div><strong>Market Structure</strong><div id="structureState" class="pill">ODOTETAAN DATAA</div><div id="structureResults" class="sub" style="white-space:pre-line">Markkinarakennetta ei ole vielä analysoitu.</div></div>
+  <div><strong>FVG / Order Blocks</strong><div id="liquidityState" class="pill">ODOTETAAN DATAA</div><div id="liquidityResults" class="sub" style="white-space:pre-line">Likviditeettialueita ei ole vielä analysoitu.</div></div>
+  <div><strong>Hybrid Research Consensus</strong><div id="hybridState" class="pill">ODOTETAAN DATAA</div><div id="hybridResults" class="sub" style="white-space:pre-line">Hybridianalyysi odottaa vahvistettuja lähteitä.</div></div>
+ </div>
+ <p class="sub" style="font-size:12px;margin-bottom:0">Kuvioiden, rakenteen ja likviditeettialueiden tulokset ovat kuvailevaa tutkimustietoa. Pisteet eivät ole voittotodennäköisyyksiä, eivätkä ne anna itsenäistä kaupankäyntikäskyä.</p>
+</section>
 <div class="grid">
  <section class="panel">
   <div class="section-title"><h3 style="margin:0">Signaalin tarkistuslista</h3><span class="pill">Tekniset ehdot</span></div>
@@ -90,6 +100,23 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
  </section>
 </div>
 <section class="panel" style="margin-top:12px">
+ <div class="section-title"><div><h3 style="margin:0">Hybrid shadow engine — oppimisen tutkimusnäkymä</h3><div class="sub">Varjomalli arvioi myöhempien havaintojen perusteella signaalien laatua. Se ei ohjaa ostoja, myyntejä eikä riskirajoja.</div></div></div>
+ <div id="hybridStatus" class="status">Haetaan viimeisintä todellista tutkimusraporttia…</div>
+ <div class="metrics">
+  <div class="metric"><small>Opetushavainnot (kypsyneet 4 h)</small><strong id="hybridSamples">—</strong></div>
+  <div class="metric"><small>Luokkajakauma</small><strong id="hybridTrainingBalance">—</strong></div>
+  <div class="metric"><small>Arvioidut varjosignaalit</small><strong id="hybridPerformanceSamples">—</strong></div>
+  <div class="metric"><small>Korkean pisteen onnistumis-%</small><strong id="hybridTopHitRate">—</strong></div>
+  <div class="metric"><small>Matalan pisteen onnistumis-%</small><strong id="hybridBottomHitRate">—</strong></div>
+  <div class="metric"><small>Korkean ja matalan pisteen ero</small><strong id="hybridLift">—</strong></div>
+ </div>
+ <div class="sub" style="margin-top:10px">Päätösmoottori: <strong id="hybridEngineVersion">—</strong> · Varjomalli: <strong id="hybridModelVersion">—</strong></div>
+ <div class="sub">Viimeisin onnistunut seuranta-ajo: <strong id="hybridLastSuccess">—</strong></div>
+ <div class="sub" style="margin-top:6px">Paperikaupan datan tila: <strong id="hybridPaperStatus">—</strong> · Viimeisin onnistunut ajo: <strong id="hybridPaperLastSuccess">—</strong></div>
+ <div class="sub">Paperisalkun nettoarvo: <strong id="hybridPaperEquity">—</strong> · Mark-to-market max. lasku: <strong id="hybridPaperDrawdown">—</strong> · Moottori: <strong id="hybridPaperEngineVersion">—</strong></div>
+ <div id="hybridNote" class="sub" style="margin-top:8px">Tutkimusraportin luvut haetaan paper-data-haarasta. Puuttuvia arvoja ei korvata oletuksilla.</div>
+</section>
+<section class="panel" style="margin-top:12px">
  <div class="section-title"><div><h3 style="margin:0">Historiallinen strategiakoe (ei todiste kannattavuudesta)</h3><div class="sub" id="backtestScope">Valittu aikaväli · historiallinen aineisto sivutetaan Binance API:sta · kulut, lipsuma ja spread huomioidaan</div></div><button id="backtestRun" style="width:auto">Aja historiatesti</button></div>
  <div class="metrics">
   <div class="metric"><small>Kauppoja kokeessa</small><strong id="btTrades">—</strong></div>
@@ -100,13 +127,19 @@ ul{padding-left:20px}li{margin:7px 0}.foot{font-size:12px;color:var(--muted);pad
   <div class="metric"><small>Voitto/tappio-suhde</small><strong id="btPf">—</strong></div>
  </div>
  <div id="btWarning" class="status">Historiatestiä ei ole vielä ajettu. Käynnistä testi; liian pieni kauppamäärä merkitään epäluotettavaksi.</div><div id="backtestNote" class="sub">Testi käyttää valittua aikaväliä ja samaa kaupankäyntilogiikkaa kuin live-analyysi. Historiallinen spread on arvio, ei toteutunut order book -data.</div>
+ <div id="btEquityCurve" class="sub" style="margin-top:12px">Aja historiatesti nähdäksesi kynttiläkohtaisen mark-to-market-salkkuarvon ja arvonlaskun.</div>
  <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Pari</th><th>Kynttilöitä</th><th>Kauppoja (koko historia)</th><th>OOS-kauppoja</th><th>OOS voitto-%</th><th>OOS nettotulos</th><th>OOS max. lasku</th><th>OOS voitto/tappiosuhde</th><th>OOS-arvio</th></tr></thead><tbody id="btCompareRows"><tr><td colspan="9">Historiatestiä ei ole vielä ajettu.</td></tr></tbody></table></div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Avattu (UTC)</th><th>Suljettu (UTC)</th><th>Sisääntulo</th><th>Ulosmeno</th><th>Tulos</th><th>Miksi suljettiin</th></tr></thead><tbody id="btRows"><tr><td colspan="6">Ei vielä tuloksia.</td></tr></tbody></table></div>
 </section>
-<div class="disclaimer"><strong>Tärkeä riskirajaus.</strong> Mikään tekninen analyysi ei pysty takaamaan turvallista osto- tai myyntikäskyä. Tämä työkalu ei käytä oikeaa tekoälyennustetta, ei lähetä toimeksiantoja eikä shorttaa. <strong>MYY</strong> tarkoittaa spot-käytössä hallussa olevan omaisuuden vähentämistä tai uusien ostojen välttämistä, ei lainalla myymistä. Live-signaali pidätetään, jos data on vanhaa, spread suuri, trendi epäselvä tai vahvistukset puuttuvat.</div>
+<div class="disclaimer"><strong>Tärkeä riskirajaus.</strong> Mikään tekninen analyysi ei pysty takaamaan turvallista osto- tai myyntikäskyä. BUY/WAIT/SELL-signaali perustuu sääntöpohjaiseen päätösmoottoriin. Erillinen oppiva varjomalli tutkii jo kypsyneitä havaintoja eikä muuta signaaleja, riskirajoja tai toimeksiantoja. Työkalu ei lähetä oikeita toimeksiantoja eikä shorttaa. <strong>MYY</strong> tarkoittaa spot-käytössä hallussa olevan omaisuuden vähentämistä tai uusien ostojen välttämistä, ei lainalla myymistä. Live-signaali pidätetään, jos data on vanhaa, spread suuri, trendi epäselvä tai vahvistukset puuttuvat.</div>
 <div class="foot">Markkinadata: Binance Spot API (julkinen). Hinnat USDT:nä. Kulut, verot, täyttöhinnat ja pörssin saatavuus vaikuttavat tulokseen. Historiallinen tulos ei ennusta tulevaa. Tämä ei ole sijoitusneuvo.</div>
 </main>
 <script src="./number-format.js"></script>
+<script src="./ai-learning.js"></script>
 <script src="./trading-engine.js"></script>
+<script src="/price-action-engine.js"></script>
+<script src="/market-structure-engine.js"></script>
+<script src="/liquidity-zone-engine.js"></script>
+<script src="/hybrid-decision-engine.js"></script>
 <script>
 (function(){
 "use strict";
@@ -190,6 +223,64 @@ function paintChecklist(sig){
  var dataPassed=dataItems.filter(function(x){return x.ok;}).length,technicalPassed=technicalItems.filter(function(x){return x.ok;}).length;
  $("passed").textContent="Data "+dataPassed+"/"+dataItems.length+" · Tekniset "+technicalPassed+"/"+technicalItems.length+" · Yhteensä "+sig.passed+"/"+sig.total;
 }
+function renderResearch(signal,bars,higher){
+ try{
+  var patterns=PriceActionEngine.analyzeRecent(bars,5);
+  var structure=MarketStructureEngine.analyze(bars);
+  var liquidity=LiquidityZoneEngine.analyzeAt(bars,bars.length-1);
+  var evidence=[];
+  function direction(value){return value==="bull"||value==="BULLISH"||value==="bullish"?"BULLISH":value==="bear"||value==="BEARISH"||value==="bearish"?"BEARISH":"NEUTRAL";}
+  function add(source,dir,strength,reliability,weight){evidence.push({source:source,direction:direction(dir),strength:strength,reliability:reliability,weight:weight});}
+  add("Canonical technical trend",signal.main.checks.bias,1,0.85,2);
+  add("Market structure",structure.trend,structure.trend==="UNKNOWN"||structure.trend==="RANGE"?0:1,0.65,1.5);
+  var confirmed=patterns.filter(function(p){return p.state==="CONFIRMED"&&(p.direction==="bullish"||p.direction==="bearish");});
+  if(confirmed.length){
+   var bull=confirmed.filter(function(p){return p.direction==="bullish";}).length;
+   var bear=confirmed.filter(function(p){return p.direction==="bearish";}).length;
+   add("Confirmed price-action patterns",bull>bear?"BULLISH":bear>bull?"BEARISH":"NEUTRAL",Math.min(1,Math.max(bull,bear)/2),0.45,0.8);
+  }else add("Confirmed price-action patterns","NEUTRAL",0,1,0.8);
+  var fvg=liquidity.fvgs&&liquidity.fvgs[0];
+  var ob=liquidity.orderBlocks&&liquidity.orderBlocks[0];
+  if(fvg)add("Latest open FVG",fvg.direction,0.65,0.35,0.6);
+  if(ob)add("Candidate order block",ob.direction,0.65,0.35,0.5);
+  var higherBiases=(higher||[]).slice(1).map(function(x){return x&&x.checks?x.checks.bias:"neutral";});
+  higherBiases.forEach(function(bias,index){add(index===0?"4h confirmation":"1d confirmation",bias,1,0.7,1.25);});
+  var dataItems=signal.checklist.filter(function(x){return x.group==="Data OK";});
+  var freshness=dataItems.find(function(x){return x.name.indexOf("Markkinahinta tuore")===0;});
+  var spreadItem=dataItems.find(function(x){return x.name.indexOf("Osto/myyntihajonta")===0;});
+  var dataFresh=!!freshness&&freshness.ok===true&&!!spreadItem&&spreadItem.ok===true;
+  var riskAllowed=dataItems.length>0&&dataItems.every(function(x){return x.ok===true;});
+  var timeframeAligned=higherBiases.length===2&&higherBiases[0]!=="neutral"&&higherBiases[0]===higherBiases[1];
+  var consensus=HybridDecisionEngine.analyze({evidence:evidence,baseDirection:signal.direction,risk:{
+   dataFresh:dataFresh,riskAllowed:riskAllowed,spreadPct:signal.spreadPct,maxSpreadPct:0.15,timeframeAligned:timeframeAligned
+  }});
+  $("patternState").textContent=patterns.length?patterns.length+" havaintoa":"EI KUVIOITA";
+  $("patternResults").textContent=patterns.length?patterns.slice(0,5).map(function(p){return p.name+" — "+p.state;}).join("\n"):"Ei vahvistettuja kuvioita viimeisissä sulkeutuneissa kynttilöissä.";
+  var eventText=(structure.events||[]).map(function(e){return e.type+" · "+e.description;});
+  $("structureState").textContent=structure.state==="OK"?structure.trend:"DATA EI KELPAA";
+  $("structureResults").textContent=structure.state==="OK"?[
+   "Vahvistettuja swing-huippuja: "+structure.pivots.highs.length,
+   "Vahvistettuja swing-pohjia: "+structure.pivots.lows.length
+  ].concat(eventText).join("\n"):"Rakennetta ei näytetä: "+structure.state;
+  var zoneList=(liquidity.fvgs||[]).slice(0,3).map(function(z){return z.type+" · "+z.state+" · "+fmtPrice(z.low)+"–"+fmtPrice(z.high);})
+   .concat((liquidity.orderBlocks||[]).map(function(z){return z.type+" · "+z.state+" · "+fmtPrice(z.low)+"–"+fmtPrice(z.high);}));
+  $("liquidityState").textContent=liquidity.state==="OK"?"AS OF "+new Date(bars[bars.length-1].closeTime).toLocaleTimeString("fi-FI"):liquidity.state;
+  $("liquidityResults").textContent=zoneList.length?zoneList.join("\n"):"Ei aktiivisia FVG- tai Order Block -alueita.";
+  $("hybridState").textContent=consensus.state==="OK"?consensus.researchBias:consensus.state;
+  $("hybridResults").textContent=[
+   "Tutkimuspainotus: "+consensus.researchBias,
+   "Evidenssilähteitä: "+consensus.evidenceCount,
+   "Ristiriidat: "+consensus.conflicts,
+   "Vertailu pääsignaaliin: "+(consensus.baseDisagreement?"ERI SUUNTA":"ei ristiriitaa / ei vertailukelpoista suuntaa"),
+   "Painotettu suuntapiste: "+(Number.isFinite(consensus.score)?consensus.score:"ei saatavilla"),
+   "Estot: "+(consensus.gates.length?consensus.gates.join(", "):"ei estoa"),
+   "Piste ei ole onnistumistodennäköisyys."
+  ].join("\n");
+ }catch(error){
+  ["patternState","structureState","liquidityState","hybridState"].forEach(function(id){$(id).textContent="ANALYYSI ESTETTY";});
+  ["patternResults","structureResults","liquidityResults","hybridResults"].forEach(function(id){$(id).textContent="Tutkimusanalyysiä ei voida näyttää: "+error.message;});
+ }
+}
 function renderRisk(sig){
  var riskExample=$("riskExampleNote");if(riskExample)riskExample.hidden=sig.direction==="WAIT";
  if(sig.direction==="WAIT"){
@@ -217,7 +308,53 @@ function renderRisk(sig){
  '<div class="kv"><span>Arvioitu netto-tavoite kuluineen</span><strong>'+money(sig.estimatedGain)+'</strong></div>'+
  '<p class="sub">'+esc(sig.reason)+'</p>';
 }
+function renderEquityCurve(points,maxDrawdownPct,peakAt,troughAt){
+ var target=$("btEquityCurve");
+ if(!target)return;
+ var rows=(Array.isArray(points)?points:[]).filter(function(p){return p.time!==null&&p.time!==undefined&&Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.equity))&&Number.isFinite(Number(p.drawdownPct));});
+ if(rows.length<2){
+  target.textContent="Kynttiläkohtainen arvokäyrä vaatii vähintään kaksi mark-to-market-havaintoa. Kauppojen puuttuminen ei ole näyttö kannattavuudesta.";
+  return;
+ }
+ var count=Math.min(240,rows.length),indices=new Set();
+ for(var i=0;i<count;i++)indices.add(Math.round(i*(rows.length-1)/Math.max(1,count-1)));
+ var peakIndex=0,worstIndex=0;
+ for(var j=1;j<rows.length;j++){
+  if(Number(rows[j].equity)>Number(rows[peakIndex].equity))peakIndex=j;
+  if(Number(rows[j].drawdownPct)>Number(rows[worstIndex].drawdownPct))worstIndex=j;
+ }
+ indices.add(peakIndex);indices.add(worstIndex);
+ rows.forEach(function(point,index){
+  if(point.time===peakAt||point.time===troughAt)indices.add(index);
+ });
+ var sampled=Array.from(indices).sort(function(a,b){return a-b;}).map(function(index){return rows[index];});
+ var values=sampled.map(function(p){return Number(p.equity);});
+ var min=Math.min.apply(null,values),max=Math.max.apply(null,values),range=Math.max(max-min,Math.abs(max)*0.001,0.01);
+ var measuredMaxDd=Number(maxDrawdownPct);
+ var maxDd=Number.isFinite(measuredMaxDd)?measuredMaxDd:Math.max.apply(null,rows.map(function(p){return Number(p.drawdownPct);}));
+ var ddScale=Math.max(maxDd,0.01);
+ var equityPoints=sampled.map(function(p,i){
+  var x=24+i*592/Math.max(1,sampled.length-1),y=14+(max-Number(p.equity))/range*82;
+  return x.toFixed(1)+","+y.toFixed(1);
+ }).join(" ");
+ var drawdownPoints=sampled.map(function(p,i){
+  var x=24+i*592/Math.max(1,sampled.length-1),y=122+Number(p.drawdownPct)/ddScale*34;
+  return x.toFixed(1)+","+y.toFixed(1);
+ }).join(" ");
+ var first=rows[0],last=rows[rows.length-1],peakPoint=rows.reduce(function(best,p){return Number(p.equity)>Number(best.equity)?p:best;},rows[0]);
+ var worst=rows.reduce(function(best,p){return Number(p.drawdownPct)>Number(best.drawdownPct)?p:best;},rows[0]);
+ target.innerHTML='<div class="sub" style="margin-bottom:6px"><strong>Mark-to-market-salkkuarvo</strong> · '+rows.length.toLocaleString("fi-FI")+' kynttilähavaintoa · sininen = nettoarvo, punainen = lasku huipusta</div>'+
+ '<svg viewBox="0 0 640 178" role="img" aria-label="Salkun mark-to-market-arvo ja kynttiläkohtainen arvonlasku" style="width:100%;height:auto;max-height:230px;background:rgba(5,12,24,.35);border:1px solid #26364d;border-radius:10px">'+
+ '<line x1="24" y1="14" x2="616" y2="14" stroke="#334155" stroke-width="1"/><line x1="24" y1="96" x2="616" y2="96" stroke="#334155" stroke-width="1"/><line x1="24" y1="122" x2="616" y2="122" stroke="#334155" stroke-width="1"/><line x1="24" y1="156" x2="616" y2="156" stroke="#334155" stroke-width="1"/>'+
+ '<polyline points="'+equityPoints+'" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+
+ '<polyline points="'+drawdownPoints+'" fill="none" stroke="#fb7185" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+ '<text x="24" y="11" fill="#94a3b8" font-size="9">USDT</text><text x="24" y="119" fill="#94a3b8" font-size="9">Drawdown %</text>'+
+ '<text x="24" y="171" fill="#94a3b8" font-size="9">'+esc(new Date(first.time).toISOString().slice(0,10))+'</text>'+
+ '<text x="616" y="171" fill="#94a3b8" font-size="9" text-anchor="end">'+esc(new Date(last.time).toISOString().slice(0,10))+'</text></svg>'+
+ '<div class="sub" style="margin-top:6px">Alku: '+money(first.equity)+' · loppu: '+money(last.equity)+' · korkein arvopiste: '+money(peakPoint.equity)+' · suurin lasku: '+fmt(maxDd,2)+'%'+(worst.time?' ('+esc(new Date(worst.time).toISOString().slice(0,16).replace("T"," "))+ ' UTC)':'')+'</div>';
+}
 function renderBacktest(result){
+ renderEquityCurve(result.equityCurve,result.maxDrawdownPct,result.maxDrawdownPeakAt,result.maxDrawdownTroughAt);
  var enough=result.count>=100;
  $("btTrades").textContent=String(result.count);
  $("btWin").textContent=enough?fmt(result.winRate,1)+"%":"Tuloksia ei näytetä, koska otos on liian pieni.";
@@ -402,6 +539,7 @@ async function load(){
   if(!Number.isFinite(price)||price<=0)throw new Error("Markkinahinta ei ole kelvollinen.");
   var signal=TradingEngine.evaluateSignal(TradingEngine.analyzeSeries(main),higher,
    {price:price,closeTime:Number(day.closeTime),bid:Number(book.bidPrice),ask:Number(book.askPrice)},opts);
+  renderResearch(signal,main,higher);
   var latest=signal.main.bar;
   $("price").textContent=fmtPrice(price);$("change").textContent=fmt(Number(day.priceChangePercent),2)+"%";
   $("change").className=Number(day.priceChangePercent)>=0?"good":"bad";

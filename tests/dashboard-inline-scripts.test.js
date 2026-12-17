@@ -12,6 +12,24 @@ while ((match = re.exec(html)) !== null) {
   if (match[2].trim()) scripts.push({ body: match[2], offset: match.index });
 }
 assert.ok(scripts.length > 0, "expected at least one inline script");
+assert.ok(
+  ['price-action-engine.js', 'market-structure-engine.js', 'liquidity-zone-engine.js', 'hybrid-decision-engine.js']
+    .every(file => html.includes('src="/' + file + '"')),
+  "dashboard must load the deterministic price-action, market-structure, liquidity-zone and hybrid research engines"
+);
+assert.ok(
+  ['patternResults', 'structureResults', 'liquidityResults', 'hybridResults']
+    .every(id => html.includes('id="' + id + '"')),
+  "dashboard must expose separate research panels for patterns, structure, liquidity and hybrid evidence"
+);
+assert.ok(
+  html.includes("function renderResearch(signal,bars,higher)") &&
+  html.includes("renderResearch(signal,main,higher)") &&
+  html.includes("MarketStructureEngine.analyze(bars)") &&
+  html.includes("LiquidityZoneEngine.analyzeAt(bars,bars.length-1)") &&
+  html.includes("HybridDecisionEngine.analyze"),
+  "research engines must analyze and render the same closed-candle snapshot without replacing the canonical trading decision"
+);
 for (const script of scripts) {
   try {
     new Function(script.body);

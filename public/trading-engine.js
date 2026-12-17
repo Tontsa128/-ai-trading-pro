@@ -2,12 +2,14 @@
    No exchange orders are sent. This is not an AI model or a guarantee of returns. */
 (function (root) {
   "use strict";
+  // Shared decision-core contract; bump only with browser/collector parity tests.
+  var ENGINE_VERSION = "rr-core-2026.12.12.4";
   var PERIOD = 14;
   var MIN_VOLUME_RATIO = 0.5;
   var MIN_LEVEL_CLEARANCE_ATR = 0.5;
   var COST_DEFAULTS = { feePct: 0.10, slippagePct: 0.05, riskPct: 0.50, maxExposurePct: 25, minRewardCostMultiple: 1.5 };
 
-  function number(v) { return Number.isFinite(Number(v)) ? Number(v) : NaN; }
+  function number(v) { if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return NaN; var n = Number(v); return Number.isFinite(n) ? n : NaN; }
   function average(values) {
     var ok = values.filter(Number.isFinite);
     return ok.length ? ok.reduce(function (a, b) { return a + b; }, 0) / ok.length : NaN;
@@ -31,15 +33,37 @@
     }
     return out;
   }
+  function strictMarketNumber(value) {
+    if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) return NaN;
+    var parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
   function parseKlines(raw, nowMs) {
-    var now = nowMs || Date.now();
+    var now = Number.isFinite(nowMs) ? nowMs : Date.now();
     if (!Array.isArray(raw)) throw new Error("Markkinadata ei ole odotetussa muodossa.");
-    return raw.filter(function (k) { return Array.isArray(k) && Number(k[6]) < now; })
-      .map(function (k) {
-        return { time: Number(k[0]), closeTime: Number(k[6]), open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] };
-      }).filter(function (b) {
-        return [b.time,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 && b.high >= Math.max(b.open,b.close,b.low) && b.low <= Math.min(b.open,b.close,b.high);
-      });
+    return raw.filter(function (k) {
+      if (!Array.isArray(k) || k.length < 7) return false;
+      var openTime = strictMarketNumber(k[0]);
+      var closeTime = strictMarketNumber(k[6]);
+      return Number.isFinite(openTime) && Number.isFinite(closeTime) &&
+        openTime >= 0 && closeTime >= openTime && closeTime < now;
+    }).map(function (k) {
+      return {
+        time: strictMarketNumber(k[0]),
+        open: strictMarketNumber(k[1]),
+        high: strictMarketNumber(k[2]),
+        low: strictMarketNumber(k[3]),
+        close: strictMarketNumber(k[4]),
+        volume: strictMarketNumber(k[5]),
+        closeTime: strictMarketNumber(k[6])
+      };
+    }).filter(function (b) {
+      return [b.time,b.closeTime,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) &&
+        b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 &&
+        b.closeTime >= b.time &&
+        b.high >= Math.max(b.open,b.close,b.low) &&
+        b.low <= Math.min(b.open,b.close,b.high);
+    });
   }
   function enrich(bars) {
     var closes = bars.map(function (b) { return b.close; });
@@ -92,10 +116,13 @@
   function signedFixedFi(value, digits) { return Number.isFinite(value) ? (value > 0 ? "+" : "") + fixedFi(value, digits) : "ei saatavilla"; }
   // Percent inputs are expressed in percentage points; half the spread is charged per side.
   function estimatePerSideFriction(feePct, slippagePct, spreadPct) {
-    var feeRate = Math.max(0, number(feePct) || 0) / 100;
-    var slipRate = Math.max(0, number(slippagePct) || 0) / 100;
+    var feeValue = number(feePct), slippageValue = number(slippagePct);
+    var feeRate = Math.max(0, Number.isFinite(feeValue) ? feeValue : COST_DEFAULTS.feePct) / 100;
+    var slipRate = Math.max(0, Number.isFinite(slippageValue) ? slippageValue : COST_DEFAULTS.slippagePct) / 100;
     var spreadValue = number(spreadPct);
-    var spreadRate = Number.isFinite(spreadValue) ? Math.max(0, spreadValue) / 200 : 0;
+    // Missing/invalid spread is not a free trade: block cost estimates until a quote exists.
+    if (!Number.isFinite(spreadValue) || spreadValue < 0) return Infinity;
+    var spreadRate = Math.max(0, spreadValue) / 200;
     return feeRate + slipRate + spreadRate;
   }
   function estimateRoundTripFriction(feePct, slippagePct, spreadPct) {
@@ -291,30 +318,58 @@
   }
 
   function resolveLongExit(bar, stop, target) {
-    if (!bar || ![bar.open, bar.high, bar.low, stop, target].every(Number.isFinite) ||
+    if (!bar || ![bar.open, bar.high, bar.low, bar.close, stop, target].every(Number.isFinite) ||
+        bar.low <= 0 || bar.open <= 0 || bar.close <= 0 || bar.high < bar.low ||
+        bar.open < bar.low || bar.open > bar.high || bar.close < bar.low || bar.close > bar.high ||
         !(stop > 0) || !(target > stop)) return null;
     // A stop-market order can gap through its trigger; do not pretend it fills at stop.
     if (bar.open < stop) return {price: bar.open, cause: "Stop-loss gap"};
-    // A target limit is considered filled at the target when the market opens through it.
-    if (bar.open >= target) return {price: target, cause: "Tavoite"};
-    // If both levels are touched within one OHLC bar, conservatively assume stop first.
-    if (bar.low <= stop) return {price: stop, cause: bar.high >= target ? "Stop-first ambiguous candle" : "Stop-loss"};
-    if (bar.high >= target) return {price: target, cause: "Tavoite"};
+    // If both barriers are touched within one OHLC bar, the stop wins even if the candle opened above target.
+    const hitStop = bar.low <= stop;
+    const hitTarget = bar.high >= target;
+    if (hitStop) return {price: stop, cause: hitTarget ? "Stop-first ambiguous candle" : "Stop-loss"};
+    // A target limit is conservatively filled at target, never at an improved opening price.
+    if (bar.open >= target || hitTarget) return {price: target, cause: "Tavoite"};
     return null;
   }
 
+  function drawdownMetrics(points) {
+    var peak=-Infinity,currentPeakAt=null,maxDrawdownPeakAt=null,maxDrawdownTroughAt=null,maxDrawdownPct=0,peakValue=null,troughValue=null;
+    (Array.isArray(points)?points:[]).forEach(function(point){
+      var value=Number(point&&point.equity);
+      if(!Number.isFinite(value))return;
+      if(value>peak){peak=value;currentPeakAt=point.time;}
+      var dd=peak>0?(peak-value)/peak*100:0;
+      if(dd>maxDrawdownPct){maxDrawdownPct=dd;peakValue=peak;troughValue=value;maxDrawdownPeakAt=currentPeakAt;maxDrawdownTroughAt=point.time;}
+    });
+    return {maxDrawdownPct:maxDrawdownPct,peakEquity:peakValue,troughEquity:troughValue,peakAt:maxDrawdownPeakAt,troughAt:maxDrawdownTroughAt};
+  }
+
+  function equityCurveWithDrawdown(points) {
+    var peak=-Infinity;
+    return (Array.isArray(points)?points:[]).map(function(point){
+      var value=Number(point&&point.equity);
+      if(Number.isFinite(value))peak=Math.max(peak,value);
+      return Object.assign({},point,{drawdownPct:peak>0&&Number.isFinite(value)?(peak-value)/peak*100:0});
+    });
+  }
+
   function backtest(series,options){
-    var opts=Object.assign({},COST_DEFAULTS,options||{}),rawSeries=Array.isArray(series)?series:[],bars=rawSeries.length&&Object.prototype.hasOwnProperty.call(rawSeries[0],"ema200")?rawSeries:enrich(rawSeries),startCapital=Math.max(100,number(opts.capital)||10000),equity=startCapital,peak=equity,maxDd=0,trades=[];
+    var opts=Object.assign({},COST_DEFAULTS,options||{}),rawSeries=Array.isArray(series)?series:[],bars=rawSeries.length&&Object.prototype.hasOwnProperty.call(rawSeries[0],"ema200")?rawSeries:enrich(rawSeries),startCapital=Math.max(100,number(opts.capital)||10000),equity=startCapital,trades=[],equityCurve=[{time:null,equity:startCapital}];
     var riskPct=Math.max(0,Math.min(1,number(opts.riskPct)||0.5))/100,exposurePct=Math.max(1,Math.min(100,number(opts.maxExposurePct)||25))/100,rawHigher=Array.isArray(opts.higherSeries)?opts.higherSeries:[],higherBars=rawHigher.map(function(s){return s&&s.length&&Object.prototype.hasOwnProperty.call(s[0],"ema200")?s:enrich(s||[]);}),assumedSpreadRaw=number(opts.assumedSpreadPct),assumedSpreadPct=Math.max(0,Number.isFinite(assumedSpreadRaw)?assumedSpreadRaw:0.10),friction=estimatePerSideFriction(opts.feePct,opts.slippagePct,assumedSpreadPct),requestedStart=Number(opts.startIndex),startIndex=Number.isInteger(requestedStart)?Math.max(220,Math.min(bars.length-2,requestedStart)):220,inPositionUntil=-1;
+    equityCurve[0].time=bars[startIndex]?bars[startIndex].time:null;
     function lastIndexAtOrBefore(items,time){
       var lo=0,hi=items.length;
       while(lo<hi){var mid=(lo+hi)>>1;if(items[mid].closeTime<=time)lo=mid+1;else hi=mid;}
       return lo-1;
     }
     var higherIndexes=higherBars.map(function(){return -1;}),higherCache=higherBars.map(function(){return null;});
-    for(var i=startIndex;i<bars.length-2;i++){
+    for(var i=startIndex;i<bars.length;i++){
       if(i<=inPositionUntil)continue;
-      var b=bars[i],main;
+      var b=bars[i];
+      equityCurve.push({time:Number.isFinite(b.closeTime)?b.closeTime:b.time,equity:equity});
+      if(i>=bars.length-2)continue;
+      var main;
       try{main=analyzeSeriesAt(bars,i,true);}catch(_){continue;}
       // This backtest opens long-only spot positions, so no BUY core means no entry is possible.
       if(!main.longCore)continue;
@@ -338,16 +393,25 @@
       var stop=entry-1.5*atr,target=entry+2.5*atr,riskPerUnit=(entry-stop)+(entry+stop)*friction,qty=Math.min((equity*riskPct)/riskPerUnit,(equity*exposurePct)/entry);
       if(!(qty>0))continue;
       var exit=entry,exitIndex=i+1,cause="Aikaraja",maxIndex=Math.min(bars.length-1,i+30);
-      for(var j=i+1;j<=maxIndex;j++){var bar=bars[j],outcome=resolveLongExit(bar,stop,target);if(outcome){exit=outcome.price;exitIndex=j;cause=outcome.cause;break;}exit=bar.close;exitIndex=j;}
+      for(var j=i+1;j<=maxIndex;j++){
+        var bar=bars[j],outcome=resolveLongExit(bar,stop,target);
+        var markPrice=outcome?outcome.price:bar.close;
+        if(!Number.isFinite(markPrice)||markPrice<=0)continue;
+        var markedEquity=equity+(markPrice-entry)*qty-(entry+markPrice)*qty*friction;
+        equityCurve.push({time:Number.isFinite(bar.closeTime)?bar.closeTime:bar.time,equity:markedEquity});
+        if(outcome){exit=outcome.price;exitIndex=j;cause=outcome.cause;break;}
+        exit=bar.close;exitIndex=j;
+      }
       var gross=(exit-entry)*qty,costs=(entry+exit)*qty*friction,pnl=gross-costs,before=equity;
-      equity+=pnl;peak=Math.max(peak,equity);maxDd=Math.max(maxDd,peak>0?(peak-equity)/peak*100:0);
+      equity+=pnl;
       trades.push({entryTime:entryBar.time,exitTime:bars[exitIndex].time,entry:entry,exit:exit,stop:stop,target:target,qty:qty,pnl:pnl,returnPct:before>0?pnl/before*100:0,cause:cause,win:pnl>0,costs:costs});
       inPositionUntil=exitIndex;
     }
-    var wins=trades.filter(function(t){return t.win;}),losses=trades.filter(function(t){return !t.win;}),grossWins=wins.reduce(function(a,t){return a+t.pnl;},0),grossLoss=Math.abs(losses.reduce(function(a,t){return a+t.pnl;},0));
-    return {trades:trades,count:trades.length,wins:wins.length,winRate:trades.length?wins.length/trades.length*100:0,startIndex:startIndex,startCapital:startCapital,endEquity:equity,netPnl:equity-startCapital,netPct:(equity/startCapital-1)*100,maxDrawdownPct:maxDd,profitFactor:grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:0),assumedSpreadPct:assumedSpreadPct,roundTripCostPct:estimateRoundTripFriction(opts.feePct,opts.slippagePct,assumedSpreadPct)*100,note:"Suljettujen kynttilöiden long-only spot-koe. Indikaattorit lasketaan historiasta kerran ja päätökset käsitellään aikajärjestyksessä; korkeammat aikavälit rajataan aina päätöshetkeen. Sama kulufunktio veloittaa osto- ja myyntipuolen. Historiallinen tulos ei ennusta tulevaa."};
+    equityCurve=equityCurveWithDrawdown(equityCurve);
+    var wins=trades.filter(function(t){return t.win;}),losses=trades.filter(function(t){return !t.win;}),grossWins=wins.reduce(function(a,t){return a+t.pnl;},0),grossLoss=Math.abs(losses.reduce(function(a,t){return a+t.pnl;},0)),dd=drawdownMetrics(equityCurve);
+    return {trades:trades,count:trades.length,wins:wins.length,winRate:trades.length?wins.length/trades.length*100:0,startIndex:startIndex,startCapital:startCapital,endEquity:equity,netPnl:equity-startCapital,netPct:(equity/startCapital-1)*100,maxDrawdownPct:dd.maxDrawdownPct,maxDrawdownPeakEquity:dd.peakEquity,maxDrawdownTroughEquity:dd.troughEquity,maxDrawdownPeakAt:dd.peakAt,maxDrawdownTroughAt:dd.troughAt,equityCurve:equityCurve,profitFactor:grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:0),assumedSpreadPct:assumedSpreadPct,roundTripCostPct:estimateRoundTripFriction(opts.feePct,opts.slippagePct,assumedSpreadPct)*100,note:"Suljettujen kynttilöiden long-only spot-koe. Indikaattorit lasketaan historiasta kerran ja päätökset käsitellään aikajärjestyksessä; korkeammat aikavälit rajataan aina päätöshetkeen. Sama kulufunktio veloittaa osto- ja myyntipuolen. Historiallinen tulos ei ennusta tulevaa."};
   }
-  root.TradingEngine={parseKlines:parseKlines,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,defaults:COST_DEFAULTS};
+  root.TradingEngine={version:ENGINE_VERSION,drawdownMetrics:drawdownMetrics,equityCurveWithDrawdown:equityCurveWithDrawdown,parseKlines:parseKlines,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,defaults:COST_DEFAULTS};
 })(typeof window !== "undefined" ? window : globalThis);
 
 /* Rahasampo mobile chart fallback */

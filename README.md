@@ -25,11 +25,11 @@ GitHub Actions runs this test on pushes and pull requests to `main`.
 
 ## Vercel setup
 
-The Vercel project should use **Framework Preset: Other**, no build command, and **Output Directory: `public`**. These values are also represented in `vercel.json`. Serverless market-data proxies are deployed in Frankfurt (`fra1`) to reduce round-trip latency for the European dashboard. Connect this repository's `main` branch to Vercel to publish changes automatically. The production project is `ai-trading-pro-8ek2` and serves `ai-trading-pro-azure.vercel.app`; the older `ai-trading-pro` project is retained but its Git deployments are skipped by `scripts/vercel-ignore-build.js` using Vercel's `VERCEL_PROJECT_ID`. `vercel.json` also skips telemetry-only paper-report commits and the dedicated `paper-data` branch, preventing scheduled reporting from consuming production build quota. Check build logs and the resulting URL after code changes; a commit being present in GitHub does not itself prove that a deployment succeeded.
+The Vercel project uses **Framework Preset: Other**, **Output Directory: `public`**, and Node.js 24.x. Its build command runs `node scripts/repair-mobile-chart.js`, then `npm test`, then the Python unittest suite before publishing; `vercel.json` is the source of truth for these settings. Serverless market-data proxies are deployed in Frankfurt (`fra1`) to reduce round-trip latency for the European dashboard. Connect this repository's `main` branch to Vercel to publish changes automatically. The production project is `ai-trading-pro-8ek2` and serves `ai-trading-pro-azure.vercel.app`; the older `ai-trading-pro` project is retained but its Git deployments are skipped by `scripts/vercel-ignore-build.js` using Vercel's `VERCEL_PROJECT_ID`. `vercel.json` also skips telemetry-only paper-report commits and the dedicated `paper-data` branch, preventing scheduled reporting from consuming production build quota. Check build logs and the resulting URL after code changes; a commit being present in GitHub does not itself prove that a deployment succeeded.
 
 ## Important limitations
 
-- This is a rule-based technical-analysis tool, not a machine-learning model and not a proven profitable strategy.
+- BUY/WAIT/SELL decisions remain rule-based. A separate experimental logistic shadow model studies matured 4-hour outcomes for research only; it does not change signals or risk gates. Neither component is a proven profitable strategy.
 - A signal is not a probability of success and cannot be a "safe" guarantee. Crypto prices can gap or move quickly; stop orders may fill materially away from the estimated level.
 - `OSTA` is only a research signal for a spot purchase. `MYY / KEVENNÄ` means consider reducing an existing spot holding or avoiding a new purchase; it does not initiate a short position.
 - The historical test includes time-aligned 4h/1d confirmation, but it does not simulate funding costs, taxes, changing historical spreads, order-book depth, outages, or realistic partial fills. Stop gaps are modeled at the candle open rather than the idealized stop price, and ambiguous same-candle stop/target hits resolve stop-first; the true intrabar path remains unknown. Historical performance is not a prediction.
@@ -96,3 +96,31 @@ Run adapter regression tests with `npm test`. Tests use injected responses and d
 ### Managed eToro WebSocket stream
 
 `scripts/etoro-websocket-stream.js` provides an injectable WebSocket transport for public instrument topics. It parses the documented batched `messages` envelope and nested JSON-string rate content, normalizes bid/ask/last execution timestamps, rejects stale/future/invalid or unsubscribed-instrument messages, blocks duplicate/older updates, and reconnects with bounded exponential backoff. It never subscribes to the private topic and has no order methods. A live eToro read-only session is still required to verify account permissions and actual provider delivery. The dashboard's separate eToro panel uses the same-origin `/api/etoro` GET proxy. Before using it, add `ETORO_API_KEY` and `ETORO_USER_KEY` as encrypted server-side environment variables in the Vercel project that serves `ai-trading-pro-azure.vercel.app`; never place either value in browser code, a committed file, or chat.
+
+
+## Canonical engine and hybrid shadow evaluation
+
+- Versioned decision core: `public/trading-engine.js` (`rr-core-2026.12.12.4`). Browser, scheduled paper collector and historical diagnostics use the same file. Reports include engine version and Git commit SHA.
+- The two-hour paper workflow checks out application code from `main` and mounts `paper-data` only as a persistent data worktree.
+- Historical backtests record mark-to-market equity at every closed candle while a position is open. Maximum drawdown includes interim losses and estimated round-trip friction. The report stores the full equity curve with a drawdown percentage at each point, plus the peak/trough timestamps. The dashboard renders the per-candle equity and drawdown series after a historical test.
+- Paper reports include gross equity, net liquidation equity, estimated exit costs, mark-to-market drawdown, quote/candle age and last successful collection time. Stale or partial data is explicitly reported; stale quotes cannot create a new paper entry.
+- `scripts/hybrid-shadow-model.js` is an isolated walk-forward research layer. It trains only on matured 4-hour outcomes persisted before the current run, requires at least 80 matched samples and 20 examples in each class, and records an uncalibrated shadow score. It does not change BUY/WAIT/SELL, position sizing, thresholds or risk gates. The score is not a probability of profit.
+- The canonical strategy remains deterministic and rule-based. Shadow performance is evaluated on matured 4-hour outcomes using top-versus-bottom score quartiles; the shadow model must demonstrate stable out-of-sample improvement before any proposal to influence decisions. The dashboard's research panel reads the real forward and paper reports, shows both last-success timestamps and stale status, and displays paper net liquidation equity/drawdown; missing metrics remain unavailable rather than being filled with zeros.
+
+
+## Price Action, Market Structure and Hybrid Research
+
+The dashboard now shows a separate research-only panel alongside the canonical Spot signal:
+
+- `public/price-action-engine.js`: deterministic candle-pattern observations. A directional pattern is labelled confirmed only after a later closed candle confirms it.
+- `public/market-structure-engine.js`: confirmed swing pivots, HH/HL/LH/LL context, BOS/CHoCH candidates and liquidity sweeps. Pivot time and the later confirmation time are stored separately.
+- `public/liquidity-zone-engine.js`: three-candle FVG and candidate Order Block zones. Use `analyzeAt(bars, index)` for point-in-time replay; future candles must not change an earlier zone state.
+- `public/hybrid-decision-engine.js`: weighted evidence summary for research only. Missing freshness, risk permission, spread or higher-timeframe alignment blocks its output.
+
+These modules are displayed as supporting evidence only. They never alter the canonical `TradingEngine.evaluateSignal()` result, thresholds, sizing or paper ledger. The hybrid score is not a calibrated probability or win rate. OHLC-derived Order Blocks are candidate price zones, not proof of institutional order flow. The full Vercel build runs their regression tests together with the existing JavaScript and Python suites.
+
+## Automated read-only monitor (PR #58)
+
+A Cloudflare Cron Trigger and EU D1 history store are being added to monitor Binance Spot data freshness, Vercel API availability, GitHub Actions status and paper/forward report freshness. The monitor is read-only and never places orders or changes signal thresholds. Its status endpoint will be `/api/monitor` after the PR is merged and the production Worker is deployed.
+
+**This monitor is not active in production yet.** See [monitoring architecture and rollout notes](docs/operations/monitoring.md), including the current GitHub runner issue, test status, free-tier limits and the ChatGPT/API-key boundary.

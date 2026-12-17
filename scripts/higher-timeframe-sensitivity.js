@@ -3,7 +3,7 @@
 // Research-only higher-timeframe confirmation sensitivity.
 // It reports signal counts only; it does not change production settings or place orders.
 global.window = global;
-require("../trading-engine.js");
+require("../public/trading-engine.js");
 const E = global.TradingEngine;
 const fs = require("node:fs");
 const path = require("node:path");
@@ -97,8 +97,10 @@ function run(dataDir, outputFile) {
     for (const result of results) for (const key of Object.keys(totals[mode])) totals[mode][key] += result.modes[mode][key];
   }
   const report = {
-    schema: 1,
+    schema: 2,
     generatedAtUtc: new Date().toISOString(),
+    engineVersion: E.version || "unknown",
+    engineCommitSha: process.env.GITHUB_SHA || null,
     source: "paper-data/historical-data/binance",
     purpose: "Research-only signal-count sensitivity; not a production strategy change or profitability test.",
     noProductionRuleChanges: true,

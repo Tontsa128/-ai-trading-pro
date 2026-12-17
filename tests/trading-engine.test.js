@@ -49,6 +49,20 @@ const parsed = E.parseKlines([
 ], now);
 assert.equal(parsed.length, 1, "unfinished candles are excluded");
 assert.equal(parsed[0].close, 101);
+const malformedKlines = [
+  candle(300, 900, 102, 104, 101, 103, 10),
+  [400, "103", "105", "102", "104", null, 800],
+  [500, "104", "106", "103", "105", "", 900],
+  [600, "105", "107", "104", "106", "12", null],
+  [null, "105", "107", "104", "106", "12", 1000],
+  [700, "106", "108", "105", "107", "0", 1100]
+];
+const strictParsed = E.parseKlines(malformedKlines, 50000);
+assert.equal(strictParsed.length, 2, "malformed/missing OHLCV fields and close timestamps are rejected; real zero volume remains valid");
+assert.equal(strictParsed[0].close, 103, "valid candle remains unchanged");
+assert.equal(strictParsed[1].volume, 0, "a real numeric zero is not confused with missing volume");
+assert.equal(E.parseKlines([candle(0, 0, 100, 101, 99, 100, 0)], 0).length, 0,
+  "an explicit zero clock is honored instead of replaced with Date.now");
 
 function makeBars(length, breakAfter) {
   const bars = [];
@@ -179,11 +193,37 @@ assert.equal(stale.direction, "WAIT", "stale market data must force WAIT");
 if (signal.direction === "BUY") assert.ok(signal.qty > 0, "a buy has a positive risk-sized quantity");
 if (signal.direction === "SELL") assert.equal(signal.qty, 0, "spot sell size is never invented without holdings");
 
+const drawdownFixture = E.drawdownMetrics([
+  {time:1,equity:1000},{time:2,equity:980},{time:3,equity:1020},{time:4,equity:950}
+]);
+assert.ok(Math.abs(drawdownFixture.maxDrawdownPct - (70 / 1020 * 100)) < 1e-10,
+  "drawdown metric must include a loss that occurs before the trade closes");
+assert.equal(drawdownFixture.peakAt, 3);
+assert.equal(drawdownFixture.troughAt, 4);
+const annotatedCurve = E.equityCurveWithDrawdown([
+  {time:1,equity:1000},{time:2,equity:800},{time:3,equity:900}
+]);
+assert.deepEqual(annotatedCurve.map(x => x.drawdownPct), [0,20,10],
+  "equity curve reports drawdown at each closed-candle mark");
+const laterPeakFixture = E.drawdownMetrics([
+  {time:10,equity:1000},{time:11,equity:800},{time:12,equity:1200},{time:13,equity:1150}
+]);
+assert.equal(laterPeakFixture.peakAt, 10,
+  "maximum drawdown retains the peak immediately preceding its worst trough, not a later unrelated peak");
+assert.equal(laterPeakFixture.troughAt, 11);
+
 const bt = E.backtest(full, opts);
 assert.equal(bt.count, 0, "backtest without higher-timeframe data fails closed");
 assert.ok(Number.isFinite(bt.netPnl) && Number.isFinite(bt.maxDrawdownPct), "backtest metrics are finite");
 const alignedBt = E.backtest(full, {...opts, higherSeries: [full, full]});
 assert.ok(Number.isFinite(alignedBt.netPnl) && Number.isFinite(alignedBt.maxDrawdownPct), "aligned backtest metrics are finite");
+assert.ok(Array.isArray(alignedBt.equityCurve), "backtest exposes a candle-by-candle mark-to-market equity curve");
+assert.ok(alignedBt.equityCurve.every(point => Number.isFinite(point.drawdownPct)), "every mark-to-market point includes its drawdown percentage");
+assert.equal(alignedBt.equityCurve.length, full.length - alignedBt.startIndex + 1,
+  "equity curve contains an opening mark and one mark for every candle close, including flat periods");
+assert.equal(alignedBt.equityCurve[1].time, full[alignedBt.startIndex].closeTime);
+assert.equal(alignedBt.equityCurve[alignedBt.equityCurve.length - 1].time, full[full.length - 1].closeTime);
+assert.equal(E.version, "rr-core-2026.12.12.4", "engine version is explicit and reportable");
 
 assert.deepEqual(E.resolveLongExit(
   {open: 95, high: 97, low: 94, close: 96}, 98, 103),
@@ -206,6 +246,12 @@ assert.equal(E.resolveLongExit(
 
 assert.ok(Math.abs(E.estimatePerSideFriction(0.10, 0.05, 0.10) - 0.002) < 1e-12,
   "risk/backtest friction must include fee, slippage and half of the estimated spread per side");
+assert.ok(!Number.isFinite(E.estimatePerSideFriction(0.10, 0.05, null)),
+  "missing spread must not be interpreted as zero trading cost");
+assert.ok(Math.abs(E.estimatePerSideFriction(null, "", 0.10) - 0.002) < 1e-12,
+  "missing fee/slippage inputs must fall back to documented conservative defaults");
+assert.equal(E.estimatePerSideFriction(0, 0, 0), 0,
+  "explicit numeric zero costs remain valid when intentionally supplied");
 assert.ok(Math.abs(E.estimateRoundTripFriction(0.10, 0.05, 0.10) - 0.004) < 1e-12,
   "round-trip cost must equal 0.40% when 0.10% fee and 0.05% slippage apply per side plus 0.10% full spread");
 assert.ok(Number.isFinite(signal.roundTripCostPerUnit) && Number.isFinite(signal.rewardCostRatio),
@@ -227,6 +273,7 @@ assert.equal(alignedBt.startIndex, 220, "full-history backtest preserves the def
 const holdoutStart = 400;
 const holdoutBt = E.backtest(full, {...opts, higherSeries: [full, full], startIndex: holdoutStart});
 assert.equal(holdoutBt.startIndex, holdoutStart, "backtest supports an explicit holdout start index");
+assert.equal(holdoutBt.equityCurve[0].time, full[holdoutStart].time, "equity curve starts at the selected holdout window, not the warm-up period");
 assert.ok(holdoutBt.trades.every(t => t.entryTime >= full[holdoutStart + 1].time),
   "holdout trades cannot be opened before the holdout window");
 assert.ok(holdoutBt.trades.every(t => t.exitTime > t.entryTime), "holdout trades still exit after entry");

@@ -2,6 +2,13 @@ name: Python indicator regression tests
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/canonical-hybrid-shadow-engine
+      - fix/python-parity-port-pr58-v2
+  pull_request:
+    branches:
+      - feat/canonical-hybrid-shadow-engine
 
 permissions:
   contents: read
@@ -16,7 +23,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Install indicator test dependencies
         run: python -m pip install --upgrade pip pandas numpy
-      - name: Run causal indicator tests
+      - name: Run Python indicator and cross-language parity tests
         run: python -m unittest discover -s tests -p "test_*.py" -v

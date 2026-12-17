@@ -95,6 +95,25 @@ jobs:
         run: |
           node scripts/higher-timeframe-sensitivity.js --data-dir ../paper-data/historical-data/binance --output ../paper-data/historical-data/diagnostics/higher-timeframe-sensitivity.json
 
+      - name: Validate diagnostics engine version and candle equity curves
+        if: github.event_name != 'pull_request'
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const version = "rr-core-2026.12.12.4";
+          const diagnostics = JSON.parse(fs.readFileSync("../paper-data/historical-data/diagnostics/latest.json", "utf8"));
+          const sensitivity = JSON.parse(fs.readFileSync("../paper-data/historical-data/diagnostics/higher-timeframe-sensitivity.json", "utf8"));
+          if (diagnostics.engineVersion !== version || sensitivity.engineVersion !== version) throw new Error("Historical reports used different or unexpected engine versions");
+          if (!Array.isArray(diagnostics.results) || diagnostics.results.length !== 6) throw new Error("Expected six historical symbol reports");
+          for (const result of diagnostics.results) {
+            const curve = result.canonicalLongOnlySpotBacktest && result.canonicalLongOnlySpotBacktest.equityCurve;
+            if (!Array.isArray(curve) || curve.length < 2 || curve.some(point => !Number.isFinite(point.equity) || !Number.isFinite(point.drawdownPct))) {
+              throw new Error("Missing candle-level mark-to-market curve for " + result.symbol);
+            }
+          }
+          console.log(JSON.stringify({engineVersion:diagnostics.engineVersion,symbols:diagnostics.results.length,equityCurvePoints:diagnostics.results.map(x=>({symbol:x.symbol,points:x.canonicalLongOnlySpotBacktest.equityCurve.length}))},null,2));
+          NODE
+
       - name: Persist archive and diagnostics to paper-data branch
         if: github.event_name != 'pull_request'
         working-directory: ../paper-data

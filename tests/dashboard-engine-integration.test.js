@@ -11,6 +11,17 @@ assert.ok(canonical, "canonical trading engine must load in Node without a DOM")
 require("../public/trading-engine.js");
 const deployed = global.TradingEngine;
 assert.ok(deployed, "deployed dashboard engine must load without starting browser-only code");
+assert.equal(deployed.version, canonical.version, "browser and collector engine versions must be identical");
+assert.equal(typeof deployed.drawdownMetrics, "function", "deployed engine exposes mark-to-market drawdown diagnostics");
+
+const fs = require("node:fs");
+const path = require("node:path");
+const serverEngineSource = fs.readFileSync(path.join(__dirname, "../trading-engine.js"), "utf8");
+const browserEngineSource = fs.readFileSync(path.join(__dirname, "../public/trading-engine.js"), "utf8");
+const serverCore = serverEngineSource.slice(0, serverEngineSource.indexOf("  /* Live scalping layer")).trimEnd();
+const browserCore = browserEngineSource.slice(0, browserEngineSource.indexOf("\n})(typeof window !== \"undefined\" ? window : globalThis);")).trimEnd();
+assert.equal(serverCore, browserCore,
+  "pure server/collector and browser decision-engine source must remain byte-identical; only runtime wrappers may differ");
 assert.equal(typeof deployed.fastReaction, "function",
   "deployed engine must include the tested fast reaction scorer");
 assert.equal(typeof deployed.resolveLongExit, "function",
@@ -98,4 +109,15 @@ assert.equal(typeof deployedBacktest.winRate, "number",
 assert.equal(typeof deployedBacktest.profitFactor, "number",
   "dashboard backtest must return profit factor");
 
-console.log("Dashboard engine integration tests passed: deployed API, indicators, signals, and backtest match the canonical engine.");
+const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
+for (const script of ["price-action-engine.js", "market-structure-engine.js", "liquidity-zone-engine.js", "hybrid-decision-engine.js"]) {
+  assert.ok(dashboardHtml.includes('/' + script), "dashboard loads the research module " + script);
+}
+const canonicalDecisionAt = dashboardHtml.indexOf("var signal=TradingEngine.evaluateSignal");
+const researchRenderAt = dashboardHtml.indexOf("renderResearch(signal,main,higher);");
+assert.ok(canonicalDecisionAt >= 0 && researchRenderAt > canonicalDecisionAt,
+  "research engines run after the canonical decision and cannot replace its output");
+assert.ok(dashboardHtml.includes("Piste ei ole onnistumistodennäköisyys."),
+  "hybrid research score is explicitly not presented as a win probability");
+
+console.log("Dashboard engine integration tests passed: canonical decision parity and isolated hybrid research UI.");
