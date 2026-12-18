@@ -155,7 +155,29 @@ async function invoke(query, mockFetch, method) {
     delete process.env.MARKET_PROXY_PER_SOURCE_MS;
   }
 
-  console.log("Market proxy tests passed: no-cache live data, source failover, input allow-list, schema validation, method guard, 429 backoff and time budget.");
+  process.env.MARKET_PROXY_BUDGET_MS = "120";
+  process.env.MARKET_PROXY_PER_SOURCE_MS = "50";
+  try {
+    const started = Date.now();
+    const bodyTimeout = await invoke(
+      { endpoint: "trades", symbol: "BTCUSDT" },
+      (url, options) => ({
+        ok: true, status: 200,
+        json: () => new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => {
+            const error = new Error("body aborted"); error.name = "AbortError"; reject(error);
+          });
+        })
+      })
+    );
+    assert.ok(Date.now() - started < 1000, "proxy body read must obey abort timeout");
+    assert.ok([502, 504].includes(bodyTimeout.statusCode), "stalled JSON body must fail closed");
+  } finally {
+    delete process.env.MARKET_PROXY_BUDGET_MS;
+    delete process.env.MARKET_PROXY_PER_SOURCE_MS;
+  }
+
+  console.log("Market proxy tests passed: latest-trade freshness, strict payload validation, source failover, 429 backoff and fetch/body time budgets.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
