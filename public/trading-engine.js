@@ -47,8 +47,14 @@
     if (!Array.isArray(raw)) throw new Error("Markkinadata ei ole odotetussa muodossa.");
     var dropped = { unfinished: 0, invalid: 0, duplicate: 0, outOfOrder: 0, total: 0 };
     var closed = raw.filter(function (k) {
-      if (!Array.isArray(k)) { dropped.invalid++; return false; }
-      if (!(Number(k[6]) < now)) { dropped.unfinished++; return false; }
+      if (!Array.isArray(k) || k.length < 7) { dropped.invalid++; return false; }
+      var openTime = Number(k[0]), closeTime = Number(k[6]);
+      if (!Number.isSafeInteger(openTime) || !Number.isSafeInteger(closeTime) ||
+          openTime < 0 || closeTime <= openTime) {
+        dropped.invalid++;
+        return false;
+      }
+      if (closeTime >= now) { dropped.unfinished++; return false; }
       return true;
     });
     var valid = closed.map(function (k) {
