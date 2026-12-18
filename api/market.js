@@ -171,16 +171,18 @@ module.exports = async function marketProxy(req, res) {
         headers: { Accept: "application/json" },
         signal: controller.signal
       });
-      clearTimeout(timeout);
       if (response.ok) {
         let payload;
         try {
+          // Keep the abort timer active while consuming the response body too.
           payload = await response.json();
         } catch {
-          lastError = "Binance returned invalid JSON.";
+          clearTimeout(timeout);
+          lastError = "Binance returned invalid JSON or a timed-out response body.";
           lastStatus = 502;
           continue;
         }
+        clearTimeout(timeout);
         const nowMs = Date.now();
         const valid = endpoint === "klines" ? validKlineSeries(payload, nowMs)
           : endpoint === "ticker24hr" ? validTicker(payload, symbol, nowMs)
@@ -201,6 +203,7 @@ module.exports = async function marketProxy(req, res) {
         }
         return res.status(200).json(payload);
       }
+      clearTimeout(timeout);
       if (response.status === 418 || response.status === 429) {
         lastStatus = 429;
         lastRetryAfter = retryAfterSeconds(response);
