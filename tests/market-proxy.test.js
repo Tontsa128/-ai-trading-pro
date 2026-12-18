@@ -61,6 +61,26 @@ async function invoke(query, mockFetch, method) {
   const wrongMethod = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" }, undefined, "POST");
   assert.equal(wrongMethod.statusCode, 405);
 
+  const now = Date.now();
+  const validCandle = [now - 3600000, "100", "110", "95", "105", "12", now - 1];
+  const validKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [validCandle] }));
+  assert.equal(validKlines.statusCode, 200, "valid OHLCV candle must pass");
+
+  const invalidKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [[...validCandle.slice(0, 2), "99", ...validCandle.slice(3)]] }));
+  assert.equal(invalidKlines.statusCode, 502, "impossible OHLC geometry must fail closed");
+
+  const duplicateKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [validCandle, validCandle] }));
+  assert.equal(duplicateKlines.statusCode, 502, "duplicate candle timestamps must fail closed");
+
+  const wrongTickerSymbol = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({
+      symbol: "ETHUSDT", lastPrice: "100", priceChangePercent: "1", closeTime: now
+    }) }));
+  assert.equal(wrongTickerSymbol.statusCode, 502, "ticker symbol mismatch must fail closed");
+
   const validTrade = await invoke({ endpoint: "trades", symbol: "BTCUSDT" },
     async url => {
       assert.match(String(url), /\/api\/v3\/trades\?symbol=BTCUSDT&limit=1$/);
