@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const {
-  blankState, normalizeState, validateLatestTrade, executeBuy, executeSell, runCycle, renderMarkdown,
+  blankState, normalizeState, validateLatestTrade, dataQualityFor, executeBuy, executeSell, runCycle, renderMarkdown,
   HISTORY_LIMIT, MAX_TOTAL_EXPOSURE_PCT
 } = require("../scripts/paper-trading-cycle.js");
 
@@ -252,6 +252,19 @@ function cycleData(raw, nowMs, spread = 0.0001) {
   assert.match(nearMissMd, /14\/15/, "markdown shows gates passed per symbol");
   assert.match(nearMissMd, /Near-miss analysis/);
   assert.match(nearMissMd, /Osto\/myyntihajonta enintään 0,15 %: 2/);
+
+  // --- Dropped malformed/duplicate/out-of-order rows fail closed ----------
+  const cleanQualityData = cycleData(rawBars(274, now - 60000), now);
+  const integrityQuality = dataQualityFor(Engine, {
+    "1h": cleanQualityData.one, "4h": cleanQualityData.four, "1d": cleanQualityData.day
+  }, {
+    "1h": { invalid: 0, duplicate: 1, outOfOrder: 0 },
+    "4h": { invalid: 0, duplicate: 0, outOfOrder: 0 },
+    "1d": { invalid: 0, duplicate: 0, outOfOrder: 0 }
+  });
+  assert.equal(integrityQuality.entryBlocked, true,
+    "a duplicate source candle blocks entries even if removing it leaves no visible gap");
+  assert.equal(integrityQuality.timeframes["1h"].integrityDrops, 1);
 
   // --- Candle gap fails closed for entries --------------------------------
   const gappedRaw = rawBars(274, now - 60000);
