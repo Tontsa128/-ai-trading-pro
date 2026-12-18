@@ -191,12 +191,16 @@ function dataQualityFor(engine, seriesByTimeframe, droppedCandles) {
     const gate = engine.checkCandleContinuity(gateSeries, intervalMs);
     const full = engine.checkCandleContinuity(series, intervalMs);
     const gateStartIndex = series.length - gateSeries.length;
-    if (!gate.ok) entryBlocked = true;
+    const dropped = (droppedCandles && droppedCandles[timeframe]) || null;
+    const integrityDrops = dropped
+      ? Number(dropped.invalid || 0) + Number(dropped.duplicate || 0) + Number(dropped.outOfOrder || 0)
+      : 0;
+    if (!gate.ok || integrityDrops > 0) entryBlocked = true;
     timeframes[timeframe] = {
       candles: series.length, gateCandles: gateSeries.length,
       continuityOk: gate.ok, gaps: gate.gaps,
       gapsOutsideGateWindow: full.gaps.filter(g => g.index < gateStartIndex).length,
-      droppedCandles: (droppedCandles && droppedCandles[timeframe]) || null
+      integrityDrops, droppedCandles: dropped
     };
   }
   return { entryBlocked, gateBars: CONTINUITY_GATE_BARS, timeframes };
@@ -297,14 +301,13 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
       prices[symbol] = market.price;
       const dataQuality = dataQualityFor(engine,
         { "1h": one, "4h": four, "1d": day }, droppedCandles);
-      const gapBlocked = dataQuality.entryBlocked;
+      const dataBlocked = dataQuality.entryBlocked;
       // A candle gap in the analysis window forces WAIT: indicators
       // computed across missing candles must not open or signal-close a
       // position. Stop/target exits below still run (risk reduction).
-      const effectiveSignal = gapBlocked ? "WAIT" : signal.direction;
-      const gapReason = gapBlocked
-        ? "Candle gap in the trailing " + CONTINUITY_GATE_BARS +
-          "-bar analysis window; signal forced to WAIT and no new entry (fail closed)"
+      const effectiveSignal = dataBlocked ? "WAIT" : signal.direction;
+      const dataBlockReason = dataBlocked
+        ? "Candle continuity or integrity failure in fetched analysis data; signal forced to WAIT and no new entry (fail closed)"
         : null;
       const lastSeen = Number(state.lastCandleTimeBySymbol[symbol] || 0);
       const newBars = one.filter(x => x.closeTime > lastSeen);
@@ -345,10 +348,10 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         }
         if (position) {
           action = "HOLD";
-          if (gapReason) reason = gapReason + "; existing position held, stop/target exits still checked";
+          if (dataBlockReason) reason = dataBlockReason + "; existing position held, stop/target exits still checked";
         }
-      } else if (gapBlocked) {
-        action = "BLOCKED"; reason = gapReason;
+      } else if (dataBlocked) {
+        action = "BLOCKED"; reason = dataBlockReason;
       } else if (signal.direction === "BUY") {
         if (bar.closeTime <= lastSeen) {
           // Same candle as the previous cycle: never enter twice on one
@@ -404,8 +407,8 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
           ? Number(signal.resistanceDistanceAtr.toFixed(3)) : null,
         passed: signal.passed, total: signal.total,
         failedGateCount: signal.failedGateCount,
-        nearMiss: gapBlocked ? false : signal.nearMiss === true,
-        nearMissDirection: gapBlocked ? null : (signal.nearMissDirection || null),
+        nearMiss: dataBlocked ? false : signal.nearMiss === true,
+        nearMissDirection: dataBlocked ? null : (signal.nearMissDirection || null),
         blockingCheckNames: signal.blockingCheckNames || [],
         indicators: {
           rsi: bar.rsi, adx: bar.adx, atr: bar.atr, atrPct: bar.atrPct,
@@ -448,7 +451,7 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
       "One decision per two-hour scheduled run, using 1h candles and 4h/1d confirmations.",
       "Stops and targets are checked against every newly closed hourly candle since the previous successful cycle, except the candle that contains the entry fill (its high/low partly predates the entry); if stop and target touch in the same candle, stop is assumed first. Intracandle fills remain approximate.",
       "Near-miss means WAIT with a directional trend bias and at most two failed checklist gates. It is analysis only and never relaxes a gate.",
-      "A candle gap inside the trailing " + CONTINUITY_GATE_BARS + "-bar window of any timeframe forces WAIT and blocks new entries for that symbol (fail closed); stop/target exits still run.",
+      "Candle gaps or malformed, duplicate or out-of-order candles in fetched analysis data force WAIT and block new entries for that symbol (fail closed); stop/target exits still run.",
       "Aggregate exposure is capped at " + MAX_TOTAL_EXPOSURE_PCT + "% of equity (" + MAX_OPEN_POSITIONS + " x " + MAX_EXPOSURE_PCT + "%). Drawdown is reported but has no kill-switch: no drawdown limit exists in the current settings to derive one from.",
       "No automatic parameter tuning; strategy changes require out-of-sample validation."
     ]
