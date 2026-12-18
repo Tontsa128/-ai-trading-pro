@@ -359,6 +359,10 @@ function cycleData(raw, nowMs, spread = 0.0001) {
   assert.equal(blockedUnpriced.action, "BLOCKED");
   assert.match(blockedUnpriced.reason, /fresh quotes missing/);
   assert.equal(unpricedCycle.state.positions.BTCUSDT, undefined);
+  assert.equal(unpricedCycle.report.portfolio.valuationStatus, "stale-mark-fallback");
+  assert.deepEqual(unpricedCycle.report.portfolio.unpricedOpenPositions, ["ETHUSDT"]);
+  assert.equal(unpricedCycle.report.portfolio.drawdownPct, null,
+    "drawdown is not reported as reliable when an open position has no fresh mark");
 
   // --- Entry-containing candle must not trigger an exit --------------------
   const entryRaw = raw.slice();
