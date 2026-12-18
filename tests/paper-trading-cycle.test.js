@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const {
-  blankState, normalizeState, executeBuy, executeSell, runCycle, renderMarkdown,
+  blankState, normalizeState, validateLatestTrade, executeBuy, executeSell, runCycle, renderMarkdown,
   HISTORY_LIMIT, MAX_TOTAL_EXPOSURE_PCT
 } = require("../scripts/paper-trading-cycle.js");
 
@@ -133,6 +133,18 @@ function cycleData(raw, nowMs, spread = 0.0001) {
 
   // --- Accounting guards --------------------------------------------------
   const poor = blankState(); poor.cash = 10;
+  assert.equal(validateLatestTrade([{price:"100",time:now-1000}],now).price,100,
+    "fresh Binance trade supplies the live quote price");
+  assert.throws(() => validateLatestTrade([],now), /missing, invalid, future-dated or stale/,
+    "missing latest trade fails closed");
+  assert.throws(() => validateLatestTrade([{price:"100",time:now-31000}],now), /missing, invalid, future-dated or stale/,
+    "stale latest trade fails closed");
+  assert.throws(() => validateLatestTrade([{price:"100",time:now+1}],now), /missing, invalid, future-dated or stale/,
+    "future-dated latest trade fails closed");
+  const invalidQty = executeBuy(blankState(), "BTCUSDT", {
+    ask: 100, stop: 95, target: 110, requestedQty: NaN, maxBudget: 500, nowMs: now
+  });
+  assert.equal(invalidQty.ok, false, "invalid engine quantity must not silently become a full-budget paper buy");
   const tooBig = executeBuy(poor, "BTCUSDT", {
     ask: 100, stop: 95, target: 110, requestedQty: 1, maxBudget: 1000, nowMs: now
   });
