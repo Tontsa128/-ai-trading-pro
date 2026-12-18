@@ -302,9 +302,8 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
       const dataQuality = dataQualityFor(engine,
         { "1h": one, "4h": four, "1d": day }, droppedCandles);
       const dataBlocked = dataQuality.entryBlocked;
-      // A candle gap in the analysis window forces WAIT: indicators
-      // computed across missing candles must not open or signal-close a
-      // position. Stop/target exits below still run (risk reduction).
+      // Any candle gap or integrity drop forces WAIT: damaged series must
+      // not open or signal-close a position. Stop/target exits still run.
       const effectiveSignal = dataBlocked ? "WAIT" : signal.direction;
       const dataBlockReason = dataBlocked
         ? "Candle continuity or integrity failure in fetched analysis data; signal forced to WAIT and no new entry (fail closed)"
@@ -572,15 +571,22 @@ function renderMarkdown(report, state) {
     ? nearMiss.mostCommonBlockingConditions.map(c =>
         "  - " + c.name + ": " + c.count + " (" + c.symbols.join(", ") + ")")
     : ["  - None"]));
-  const gapRows = report.symbols.filter(r => r.dataQuality && r.dataQuality.entryBlocked);
-  if (gapRows.length) {
-    lines.push("", "## Data gaps (fail closed)", "");
-    for (const r of gapRows) {
+  const dataBlockedRows = report.symbols.filter(r => r.dataQuality && r.dataQuality.entryBlocked);
+  if (dataBlockedRows.length) {
+    lines.push("", "## Data quality blocks (fail closed)", "");
+    for (const r of dataBlockedRows) {
       for (const [timeframe, q] of Object.entries(r.dataQuality.timeframes)) {
         for (const gap of q.gaps) {
           lines.push("- " + r.symbol + " " + timeframe + ": " + gap.type + ", " +
             gap.missingCandles + " missing candle(s) before " +
             new Date(gap.toTime).toISOString() + "; new entries blocked");
+        }
+        if (q.integrityDrops > 0) {
+          const d = q.droppedCandles || {};
+          lines.push("- " + r.symbol + " " + timeframe + ": " + q.integrityDrops +
+            " integrity row(s) dropped (invalid " + (d.invalid || 0) +
+            ", duplicate " + (d.duplicate || 0) + ", out-of-order " +
+            (d.outOfOrder || 0) + "); new entries blocked");
         }
       }
     }
