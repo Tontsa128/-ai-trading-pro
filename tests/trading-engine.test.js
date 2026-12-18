@@ -49,6 +49,26 @@ const parsed = E.parseKlines([
 ], now);
 assert.equal(parsed.length, 1, "unfinished candles are excluded");
 assert.equal(parsed[0].close, 101);
+const duplicateDiagnostics = E.parseKlinesWithDiagnostics([
+  candle(100, 1000, 100, 102, 99, 101, 20),
+  candle(100, 1000, 100, 102, 99, 101, 20)
+], now);
+assert.equal(duplicateDiagnostics.dropped.duplicate, 1,
+  "duplicate closed candles are counted rather than silently hidden");
+const malformedTimestampDiagnostics = E.parseKlinesWithDiagnostics([
+  [100, "100", "110", "95", "105", "1"]
+], now);
+assert.equal(malformedTimestampDiagnostics.dropped.invalid, 1,
+  "a malformed row without a close timestamp is invalid, not a harmless unfinished candle");
+const outOfOrderDiagnostics = E.parseKlinesWithDiagnostics([
+  candle(100, 1000, 100, 102, 99, 101, 20),
+  candle(300, 3000, 101, 103, 100, 102, 25),
+  candle(200, 2000, 102, 104, 101, 103, 25)
+], now);
+assert.equal(outOfOrderDiagnostics.dropped.outOfOrder, 1,
+  "out-of-order source candles are not silently sorted into a valid series");
+assert.equal(E.checkCandleContinuity(outOfOrderDiagnostics.bars, 100).ok, false,
+  "dropping an out-of-order candle leaves a continuity failure");
 
 function makeBars(length, breakAfter) {
   const bars = [];
@@ -457,7 +477,7 @@ assert.ok(liveDashboardSource.includes('Promise.all(allTimeframes.map') &&
     [10800000, "101", "102", "100", "101.5", "10", 99999999999]
   ], 20000000);
   assert.equal(diag.bars.length, 2);
-  assert.deepEqual(diag.dropped, {unfinished: 1, invalid: 1, duplicate: 1, total: 3});
+  assert.deepEqual(diag.dropped, {unfinished: 1, invalid: 1, duplicate: 1, outOfOrder: 0, total: 3});
   assert.equal(diag.received, 5);
 
   // Breakeven barrier math (fast-paper target/stop audit numbers).

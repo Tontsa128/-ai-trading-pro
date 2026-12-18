@@ -29,7 +29,7 @@ async function invoke(query, mockFetch, method) {
     async url => {
       calls.push(String(url));
       if (calls.length === 1) return { ok: false, status: 503, json: async () => ({}) };
-      return { ok: true, status: 200, json: async () => ({ symbol: "BTCUSDT", lastPrice: "65000" }) };
+      return { ok: true, status: 200, json: async () => ({ symbol: "BTCUSDT", lastPrice: "65000", priceChangePercent: "1.2", closeTime: Date.now() }) };
     }
   );
   assert.equal(fallback.statusCode, 200);
@@ -60,6 +60,60 @@ async function invoke(query, mockFetch, method) {
 
   const wrongMethod = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" }, undefined, "POST");
   assert.equal(wrongMethod.statusCode, 405);
+
+  const now = Date.now();
+  const validCandle = [now - 3600000, "100", "110", "95", "105", "12", now - 1];
+  const validKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [validCandle] }));
+  assert.equal(validKlines.statusCode, 200, "valid OHLCV candle must pass");
+
+  const invalidKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [[...validCandle.slice(0, 2), "99", ...validCandle.slice(3)]] }));
+  assert.equal(invalidKlines.statusCode, 502, "impossible OHLC geometry must fail closed");
+
+  const duplicateKlines = await invoke({ endpoint: "klines", symbol: "BTCUSDT", interval: "1h", limit: "10" },
+    async () => ({ ok: true, status: 200, json: async () => [validCandle, validCandle] }));
+  assert.equal(duplicateKlines.statusCode, 502, "duplicate candle timestamps must fail closed");
+
+  const wrongTickerSymbol = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({
+      symbol: "ETHUSDT", lastPrice: "100", priceChangePercent: "1", closeTime: now
+    }) }));
+  assert.equal(wrongTickerSymbol.statusCode, 502, "ticker symbol mismatch must fail closed");
+
+  const validTrade = await invoke({ endpoint: "trades", symbol: "BTCUSDT" },
+    async url => {
+      assert.match(String(url), /\/api\/v3\/trades\?symbol=BTCUSDT&limit=1$/);
+      return { ok: true, status: 200, json: async () => [
+        { id: 7, price: "65000", qty: "0.01", time: Date.now() - 1000 }
+      ] };
+    });
+  assert.equal(validTrade.statusCode, 200, "fresh latest trade must pass");
+  assert.ok(validTrade.headers["X-Market-Event-Time"], "latest trade time is exposed separately");
+
+  const staleTrade = await invoke({ endpoint: "trades", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => [
+      { id: 7, price: "65000", qty: "0.01", time: Date.now() - 6000 }
+    ] }));
+  assert.equal(staleTrade.statusCode, 502, "stale last trade must fail closed");
+
+  const futureTrade = await invoke({ endpoint: "trades", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => [
+      { id: 7, price: "65000", qty: "0.01", time: Date.now() + 1000 }
+    ] }));
+  assert.equal(futureTrade.statusCode, 502, "future-dated last trade must fail closed");
+
+  const invalidBook = await invoke({ endpoint: "bookTicker", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({
+      symbol: "BTCUSDT", bidPrice: "101", askPrice: "100"
+    }) }));
+  assert.equal(invalidBook.statusCode, 502, "crossed book must fail closed");
+
+  const validBook = await invoke({ endpoint: "bookTicker", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({
+      symbol: "BTCUSDT", bidPrice: "100", askPrice: "101"
+    }) }));
+  assert.equal(validBook.statusCode, 200, "valid order book must pass");
 
   // 429/418: stop at the first rate-limited source (the limit is IP-based,
   // so trying the remaining hosts only extends it) and forward Retry-After.
@@ -101,7 +155,29 @@ async function invoke(query, mockFetch, method) {
     delete process.env.MARKET_PROXY_PER_SOURCE_MS;
   }
 
-  console.log("Market proxy tests passed: no-cache live data, source failover, input allow-list, schema validation, method guard, 429 backoff and time budget.");
+  process.env.MARKET_PROXY_BUDGET_MS = "120";
+  process.env.MARKET_PROXY_PER_SOURCE_MS = "50";
+  try {
+    const started = Date.now();
+    const bodyTimeout = await invoke(
+      { endpoint: "trades", symbol: "BTCUSDT" },
+      (url, options) => ({
+        ok: true, status: 200,
+        json: () => new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => {
+            const error = new Error("body aborted"); error.name = "AbortError"; reject(error);
+          });
+        })
+      })
+    );
+    assert.ok(Date.now() - started < 1000, "proxy body read must obey abort timeout");
+    assert.ok([502, 504].includes(bodyTimeout.statusCode), "stalled JSON body must fail closed");
+  } finally {
+    delete process.env.MARKET_PROXY_BUDGET_MS;
+    delete process.env.MARKET_PROXY_PER_SOURCE_MS;
+  }
+
+  console.log("Market proxy tests passed: latest-trade freshness, strict payload validation, source failover, 429 backoff and fetch/body time budgets.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

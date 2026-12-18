@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const {
-  blankState, normalizeState, executeBuy, executeSell, runCycle, renderMarkdown,
+  blankState, normalizeState, validateLatestTrade, dataQualityFor, executeBuy, executeSell, runCycle, renderMarkdown,
   HISTORY_LIMIT, MAX_TOTAL_EXPOSURE_PCT
 } = require("../scripts/paper-trading-cycle.js");
 
@@ -133,6 +133,18 @@ function cycleData(raw, nowMs, spread = 0.0001) {
 
   // --- Accounting guards --------------------------------------------------
   const poor = blankState(); poor.cash = 10;
+  assert.equal(validateLatestTrade([{price:"100",time:now-1000}],now).price,100,
+    "fresh Binance trade supplies the live quote price");
+  assert.throws(() => validateLatestTrade([],now), /missing, invalid, future-dated or stale/,
+    "missing latest trade fails closed");
+  assert.throws(() => validateLatestTrade([{price:"100",time:now-31000}],now), /missing, invalid, future-dated or stale/,
+    "stale latest trade fails closed");
+  assert.throws(() => validateLatestTrade([{price:"100",time:now+1}],now), /missing, invalid, future-dated or stale/,
+    "future-dated latest trade fails closed");
+  const invalidQty = executeBuy(blankState(), "BTCUSDT", {
+    ask: 100, stop: 95, target: 110, requestedQty: NaN, maxBudget: 500, nowMs: now
+  });
+  assert.equal(invalidQty.ok, false, "invalid engine quantity must not silently become a full-budget paper buy");
   const tooBig = executeBuy(poor, "BTCUSDT", {
     ask: 100, stop: 95, target: 110, requestedQty: 1, maxBudget: 1000, nowMs: now
   });
@@ -241,6 +253,19 @@ function cycleData(raw, nowMs, spread = 0.0001) {
   assert.match(nearMissMd, /Near-miss analysis/);
   assert.match(nearMissMd, /Osto\/myyntihajonta enintään 0,15 %: 2/);
 
+  // --- Dropped malformed/duplicate/out-of-order rows fail closed ----------
+  const cleanQualityData = cycleData(rawBars(274, now - 60000), now);
+  const integrityQuality = dataQualityFor(Engine, {
+    "1h": cleanQualityData.one, "4h": cleanQualityData.four, "1d": cleanQualityData.day
+  }, {
+    "1h": { invalid: 0, duplicate: 1, outOfOrder: 0 },
+    "4h": { invalid: 0, duplicate: 0, outOfOrder: 0 },
+    "1d": { invalid: 0, duplicate: 0, outOfOrder: 0 }
+  });
+  assert.equal(integrityQuality.entryBlocked, true,
+    "a duplicate source candle blocks entries even if removing it leaves no visible gap");
+  assert.equal(integrityQuality.timeframes["1h"].integrityDrops, 1);
+
   // --- Candle gap fails closed for entries --------------------------------
   const gappedRaw = rawBars(274, now - 60000);
   gappedRaw.splice(270, 1);
@@ -259,7 +284,7 @@ function cycleData(raw, nowMs, spread = 0.0001) {
   assert.equal(gapCycle.report.symbols[0].dataQuality.timeframes["1h"].gaps[0].missingCandles, 1);
   assert.equal(gapCycle.report.symbols[0].nearMiss, false,
     "gap-blocked symbols are not near-misses");
-  assert.match(renderMarkdown(gapCycle.report, gapCycle.state), /Data gaps \(fail closed\)/);
+  assert.match(renderMarkdown(gapCycle.report, gapCycle.state), /Data quality blocks \(fail closed\)/);
 
   // A gap older than the trailing 220-bar gate window is reported but does
   // not block: the trailing window alone is a complete analysis history.
@@ -284,16 +309,19 @@ function cycleData(raw, nowMs, spread = 0.0001) {
       lastPrice: 100, entryTime: new Date(now).toISOString() }
   };
   const capped = await runCycle({
-    state: cappedState, symbols: ["BTCUSDT"],
+    state: cappedState, symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     fetchSymbolData: async () => buyData, nowMs: now
   });
-  assert.equal(capped.report.symbols[0].signal, "BUY");
-  assert.equal(capped.report.symbols[0].action, "BLOCKED",
-    "60% already invested blocks a third entry");
-  assert.match(capped.report.symbols[0].reason, /Aggregate exposure cap/);
+  const cappedBtc = capped.report.symbols.find(r => r.symbol === "BTCUSDT");
+  assert.equal(cappedBtc.signal, "BUY");
+  assert.equal(cappedBtc.action, "BLOCKED",
+    "fresh marked exposure above the aggregate cap blocks a third entry");
+  assert.match(cappedBtc.reason, /Aggregate exposure cap/);
   assert.equal(capped.state.positions.BTCUSDT, undefined);
   assert.equal(capped.report.portfolio.maxTotalExposurePct, 60);
-  assert.ok(Math.abs(capped.report.portfolio.totalExposurePct - 60) < 1e-9);
+  const expectedMarkedExposurePct = (6 * buyData.market.price) / (400 + 6 * buyData.market.price) * 100;
+  assert.ok(Math.abs(capped.report.portfolio.totalExposurePct - expectedMarkedExposurePct) < 1e-9,
+    "aggregate exposure uses fresh mark-to-market prices, not stale entry values");
   assert.ok(Number.isFinite(capped.report.portfolio.drawdownPct),
     "drawdown is reported every cycle (no kill-switch limit is configured)");
 
@@ -306,14 +334,37 @@ function cycleData(raw, nowMs, spread = 0.0001) {
       lastPrice: 100, entryTime: new Date(now).toISOString() }
   };
   const downsized = await runCycle({
-    state: downsizedState, symbols: ["BTCUSDT"],
+    state: downsizedState, symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     fetchSymbolData: async () => buyData, nowMs: now
   });
-  assert.equal(downsized.report.symbols[0].action, "PAPER_BUY");
+  assert.equal(downsized.report.symbols.find(r => r.symbol === "BTCUSDT").action, "PAPER_BUY");
   assert.ok(downsized.state.positions.BTCUSDT.costBasis <= 100 + 1e-9,
     "entry is downsized to the remaining aggregate budget, cost was " +
     downsized.state.positions.BTCUSDT.costBasis);
-  assert.match(downsized.report.symbols[0].reason, /aggregate exposure limit/);
+  assert.match(downsized.report.symbols.find(r => r.symbol === "BTCUSDT").reason, /aggregate exposure limit/);
+
+  // A new entry must be blocked if an existing holding cannot be marked
+  // with a fresh quote; stale lastPrice must not understate aggregate exposure.
+  const unpricedState = blankState();
+  unpricedState.positions.ETHUSDT = {
+    qty: 3, entry: 100, costBasis: 300, stop: 90, target: 120,
+    lastPrice: 100, entryTime: new Date(now).toISOString()
+  };
+  const unpricedCycle = await runCycle({
+    state: unpricedState, symbols: ["BTCUSDT", "ETHUSDT"],
+    fetchSymbolData: async symbol => {
+      if (symbol === "ETHUSDT") throw new Error("quote unavailable");
+      return buyData;
+    }, nowMs: now
+  });
+  const blockedUnpriced = unpricedCycle.report.symbols.find(r => r.symbol === "BTCUSDT");
+  assert.equal(blockedUnpriced.action, "BLOCKED");
+  assert.match(blockedUnpriced.reason, /fresh quotes missing/);
+  assert.equal(unpricedCycle.state.positions.BTCUSDT, undefined);
+  assert.equal(unpricedCycle.report.portfolio.valuationStatus, "stale-mark-fallback");
+  assert.deepEqual(unpricedCycle.report.portfolio.unpricedOpenPositions, ["ETHUSDT"]);
+  assert.equal(unpricedCycle.report.portfolio.drawdownPct, null,
+    "drawdown is not reported as reliable when an open position has no fresh mark");
 
   // --- Entry-containing candle must not trigger an exit --------------------
   const entryRaw = raw.slice();

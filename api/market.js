@@ -10,18 +10,16 @@ const SOURCES = [
 const ENDPOINTS = {
   klines: "/api/v3/klines",
   ticker24hr: "/api/v3/ticker/24hr",
-  bookTicker: "/api/v3/ticker/bookTicker"
+  bookTicker: "/api/v3/ticker/bookTicker",
+  trades: "/api/v3/trades"
 };
+const MAX_TRADE_AGE_MS = 5000;
 
 function one(value) {
   if (Array.isArray(value)) return value.length === 1 ? String(value[0]) : "";
   return value == null ? "" : String(value);
 }
 
-// Time budget: the browser clients give up after 8-10 s, so the proxy must
-// finish (success or failure) well inside that window instead of trying
-// three sources for 7 s each. Both limits can be tuned via the environment
-// (also used by tests); values are clamped to sane bounds.
 function budgetMs(name, fallback, min, max) {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value > 0
@@ -48,9 +46,72 @@ function integer(value, min, max) {
   return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
 }
 
+function finiteNumber(value) {
+  if ((typeof value !== "number" && typeof value !== "string") ||
+      (typeof value === "string" && value.trim() === "")) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function validKline(kline, nowMs) {
+  if (!Array.isArray(kline) || kline.length < 7) return false;
+  const openTime = finiteNumber(kline[0]);
+  const open = finiteNumber(kline[1]);
+  const high = finiteNumber(kline[2]);
+  const low = finiteNumber(kline[3]);
+  const close = finiteNumber(kline[4]);
+  const volume = finiteNumber(kline[5]);
+  const closeTime = finiteNumber(kline[6]);
+  if (![openTime, open, high, low, close, volume, closeTime].every(Number.isFinite)) return false;
+  if (!Number.isSafeInteger(openTime) || !Number.isSafeInteger(closeTime) ||
+      openTime < 0 || openTime > nowMs + 60000 || closeTime <= openTime) return false;
+  if (Math.min(open, high, low, close) <= 0 || volume < 0) return false;
+  return high >= Math.max(open, close, low) && low <= Math.min(open, close, high);
+}
+
+function validKlineSeries(payload, nowMs) {
+  if (!Array.isArray(payload) || payload.length === 0) return false;
+  let previousOpenTime = -1;
+  for (const kline of payload) {
+    if (!validKline(kline, nowMs)) return false;
+    const openTime = Number(kline[0]);
+    if (openTime <= previousOpenTime) return false;
+    previousOpenTime = openTime;
+  }
+  return true;
+}
+
+function validTicker(payload, symbol, nowMs) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const lastPrice = finiteNumber(payload.lastPrice);
+  const change = finiteNumber(payload.priceChangePercent);
+  const closeTime = finiteNumber(payload.closeTime);
+  return payload.symbol === symbol && lastPrice !== null && lastPrice > 0 &&
+    change !== null && closeTime !== null &&
+    Number.isSafeInteger(closeTime) && closeTime >= 0 && closeTime <= nowMs + 60000;
+}
+
+function validBookTicker(payload, symbol) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const bid = finiteNumber(payload.bidPrice);
+  const ask = finiteNumber(payload.askPrice);
+  return payload.symbol === symbol && bid !== null && ask !== null && bid > 0 && ask >= bid;
+}
+
+function validLatestTrade(payload, nowMs, maxAgeMs = MAX_TRADE_AGE_MS) {
+  if (!Array.isArray(payload) || payload.length === 0) return false;
+  const trade = payload[0];
+  if (!trade || typeof trade !== "object" || Array.isArray(trade)) return false;
+  const price = finiteNumber(trade.price);
+  const qty = finiteNumber(trade.qty);
+  const time = finiteNumber(trade.time);
+  return price !== null && price > 0 && qty !== null && qty > 0 &&
+    time !== null && Number.isSafeInteger(time) && time > 0 &&
+    time <= nowMs && nowMs - time <= maxAgeMs;
+}
+
 module.exports = async function marketProxy(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  // Live prices and candles must never be served from a stale browser, CDN, or proxy cache.
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
@@ -65,14 +126,12 @@ module.exports = async function marketProxy(req, res) {
   if (!Object.prototype.hasOwnProperty.call(ENDPOINTS, endpoint)) {
     return res.status(400).json({ error: "Unsupported market-data endpoint." });
   }
-
   const symbol = one(req.query && req.query.symbol);
-  if (!SYMBOLS.has(symbol)) {
-    return res.status(400).json({ error: "Unsupported trading pair." });
-  }
+  if (!SYMBOLS.has(symbol)) return res.status(400).json({ error: "Unsupported trading pair." });
 
   const params = new URLSearchParams();
   params.set("symbol", symbol);
+  if (endpoint === "trades") params.set("limit", "1");
   if (endpoint === "klines") {
     const interval = one(req.query && req.query.interval);
     const limitText = one(req.query && req.query.limit);
@@ -96,6 +155,7 @@ module.exports = async function marketProxy(req, res) {
   let lastError = "No Binance data source responded.";
   let lastStatus = 502;
   let lastRetryAfter = null;
+
   for (const origin of SOURCES) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
@@ -106,28 +166,45 @@ module.exports = async function marketProxy(req, res) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), Math.min(perSourceMs, remainingMs));
     try {
-      const url = origin + ENDPOINTS[endpoint] + "?" + params.toString();
-      const response = await fetch(url, {
+      const response = await fetch(origin + ENDPOINTS[endpoint] + "?" + params.toString(), {
         method: "GET",
         headers: { Accept: "application/json" },
         signal: controller.signal
       });
-      clearTimeout(timeout);
       if (response.ok) {
-        const payload = await response.json();
-        if ((endpoint === "klines" && !Array.isArray(payload)) ||
-            (endpoint !== "klines" && (!payload || typeof payload !== "object" || Array.isArray(payload)))) {
-          lastError = "Binance returned an unexpected response shape.";
+        let payload;
+        try {
+          // Keep the abort timer active while consuming the response body too.
+          payload = await response.json();
+        } catch {
+          clearTimeout(timeout);
+          lastError = "Binance returned invalid JSON or a timed-out response body.";
+          lastStatus = 502;
+          continue;
+        }
+        clearTimeout(timeout);
+        const nowMs = Date.now();
+        const valid = endpoint === "klines" ? validKlineSeries(payload, nowMs)
+          : endpoint === "ticker24hr" ? validTicker(payload, symbol, nowMs)
+          : endpoint === "bookTicker" ? validBookTicker(payload, symbol)
+          : validLatestTrade(payload, nowMs);
+        if (!valid) {
+          lastError = "Binance returned malformed, invalid, stale or non-monotonic market data.";
           lastStatus = 502;
           continue;
         }
         res.setHeader("X-Market-Data-Source", new URL(origin).hostname);
+        if (endpoint === "klines") {
+          const latest = payload[payload.length - 1];
+          res.setHeader("X-Latest-Candle-Close-Time", new Date(Number(latest[6])).toISOString());
+          res.setHeader("X-Latest-Candle-Age-Ms", String(Math.max(0, Date.now() - Number(latest[6]))));
+        } else if (endpoint === "trades") {
+          res.setHeader("X-Market-Event-Time", new Date(Number(payload[0].time)).toISOString());
+        }
         return res.status(200).json(payload);
       }
+      clearTimeout(timeout);
       if (response.status === 418 || response.status === 429) {
-        // Rate limiting is IP-based: hammering the remaining hosts from the
-        // same egress IP only extends the ban. Stop and tell the client how
-        // long to back off instead.
         lastStatus = 429;
         lastRetryAfter = retryAfterSeconds(response);
         lastError = "Binance rate limit reached. Back off before retrying.";

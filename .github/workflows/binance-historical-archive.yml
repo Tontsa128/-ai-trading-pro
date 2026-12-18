@@ -31,7 +31,7 @@ jobs:
       - name: Set up Node.js for canonical diagnostics
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Test archive timestamp and CSV logic
         run: |

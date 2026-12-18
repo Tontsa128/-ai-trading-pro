@@ -58,6 +58,7 @@ const INITIAL_CASH = 1000;
 // A 1h candle older than this means the feed is stale: record an error and
 // do not trade or advance the symbol's watermark.
 const MAX_CANDLE_AGE_MS = 2.25 * 60 * 60 * 1000;
+const MAX_LAST_TRADE_AGE_MS = 30 * 1000;
 
 function blankState() {
   return {
@@ -69,6 +70,20 @@ function blankState() {
 }
 
 function isFinitePositive(v) { return Number.isFinite(v) && v > 0; }
+
+// The 24h ticker closeTime is a rolling-window timestamp, not a reliable
+// last-trade timestamp. Freshness must use /api/v3/trades.
+function validateLatestTrade(trades, nowMs = Date.now()) {
+  const trade = Array.isArray(trades) && trades.length ? trades[0] : null;
+  const price = Number(trade && trade.price);
+  const time = Number(trade && trade.time);
+  if (!Number.isFinite(price) || price <= 0 ||
+      !Number.isSafeInteger(time) || time <= 0 || time > nowMs ||
+      nowMs - time > MAX_LAST_TRADE_AGE_MS) {
+    throw new Error("Latest Binance trade is missing, invalid, future-dated or stale");
+  }
+  return { price, time };
+}
 
 // Validate persisted state and fill in fields added by newer versions.
 // Anything corrupt fails closed: we refuse to trade rather than guessing
@@ -176,12 +191,16 @@ function dataQualityFor(engine, seriesByTimeframe, droppedCandles) {
     const gate = engine.checkCandleContinuity(gateSeries, intervalMs);
     const full = engine.checkCandleContinuity(series, intervalMs);
     const gateStartIndex = series.length - gateSeries.length;
-    if (!gate.ok) entryBlocked = true;
+    const dropped = (droppedCandles && droppedCandles[timeframe]) || null;
+    const integrityDrops = dropped
+      ? Number(dropped.invalid || 0) + Number(dropped.duplicate || 0) + Number(dropped.outOfOrder || 0)
+      : 0;
+    if (!gate.ok || integrityDrops > 0) entryBlocked = true;
     timeframes[timeframe] = {
       candles: series.length, gateCandles: gateSeries.length,
       continuityOk: gate.ok, gaps: gate.gaps,
       gapsOutsideGateWindow: full.gaps.filter(g => g.index < gateStartIndex).length,
-      droppedCandles: (droppedCandles && droppedCandles[timeframe]) || null
+      integrityDrops, droppedCandles: dropped
     };
   }
   return { entryBlocked, gateBars: CONTINUITY_GATE_BARS, timeframes };
@@ -196,10 +215,13 @@ function executeBuy(state, symbol, { ask, stop, target, requestedQty, maxBudget,
   if (!isFinitePositive(stop) || !isFinitePositive(target) || stop >= fill || target <= fill) {
     return { ok: false, reason: "Stop/target risk guard rejected trade" };
   }
+  if (!isFinitePositive(requestedQty)) {
+    return { ok: false, reason: "Invalid requested paper quantity" };
+  }
   const budget = Math.min(state.cash, Number.isFinite(maxBudget) ? maxBudget : state.cash);
   if (!(budget > 0)) return { ok: false, reason: "Insufficient paper cash" };
   const qtyByBudget = budget / (fill * (1 + FEE_PCT / 100));
-  const qty = isFinitePositive(requestedQty) ? Math.min(requestedQty, qtyByBudget) : qtyByBudget;
+  const qty = Math.min(requestedQty, qtyByBudget);
   if (!isFinitePositive(qty)) return { ok: false, reason: "Position size is zero" };
   const fee = fill * qty * FEE_PCT / 100;
   const costBasis = fill * qty + fee;
@@ -253,7 +275,11 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
   const state = normalizeState(rawState);
   const rows = [], errors = [], events = [], closed = [], prices = {};
 
-  for (const symbol of symbols) {
+  // Process existing holdings first so every current position mark is
+  // refreshed before a new entry evaluates the aggregate exposure cap.
+  const orderedSymbols = symbols.slice().sort((a, b) =>
+    Number(Boolean(state.positions[b])) - Number(Boolean(state.positions[a])));
+  for (const symbol of orderedSymbols) {
     try {
       const { one, four, day, market, droppedCandles } = await fetchSymbolData(symbol);
       if (!Array.isArray(one) || !Array.isArray(four) || !Array.isArray(day) ||
@@ -279,14 +305,12 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
       prices[symbol] = market.price;
       const dataQuality = dataQualityFor(engine,
         { "1h": one, "4h": four, "1d": day }, droppedCandles);
-      const gapBlocked = dataQuality.entryBlocked;
-      // A candle gap in the analysis window forces WAIT: indicators
-      // computed across missing candles must not open or signal-close a
-      // position. Stop/target exits below still run (risk reduction).
-      const effectiveSignal = gapBlocked ? "WAIT" : signal.direction;
-      const gapReason = gapBlocked
-        ? "Candle gap in the trailing " + CONTINUITY_GATE_BARS +
-          "-bar analysis window; signal forced to WAIT and no new entry (fail closed)"
+      const dataBlocked = dataQuality.entryBlocked;
+      // Any candle gap or integrity drop forces WAIT: damaged series must
+      // not open or signal-close a position. Stop/target exits still run.
+      const effectiveSignal = dataBlocked ? "WAIT" : signal.direction;
+      const dataBlockReason = dataBlocked
+        ? "Candle continuity or integrity failure in fetched analysis data; signal forced to WAIT and no new entry (fail closed)"
         : null;
       const lastSeen = Number(state.lastCandleTimeBySymbol[symbol] || 0);
       const newBars = one.filter(x => x.closeTime > lastSeen);
@@ -327,10 +351,10 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         }
         if (position) {
           action = "HOLD";
-          if (gapReason) reason = gapReason + "; existing position held, stop/target exits still checked";
+          if (dataBlockReason) reason = dataBlockReason + "; existing position held, stop/target exits still checked";
         }
-      } else if (gapBlocked) {
-        action = "BLOCKED"; reason = gapReason;
+      } else if (dataBlocked) {
+        action = "BLOCKED"; reason = dataBlockReason;
       } else if (signal.direction === "BUY") {
         if (bar.closeTime <= lastSeen) {
           // Same candle as the previous cycle: never enter twice on one
@@ -339,32 +363,40 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         } else if (Object.keys(state.positions).length >= MAX_OPEN_POSITIONS) {
           action = "BLOCKED"; reason = "Maximum " + MAX_OPEN_POSITIONS + " open paper positions";
         } else {
-          const exposure = portfolioExposure(state, prices);
-          const aggregateBudget = exposure.equity * MAX_TOTAL_EXPOSURE_PCT / 100 -
-            exposure.exposureValue;
-          const perPositionBudget = exposure.equity * MAX_EXPOSURE_PCT / 100;
-          const budget = Math.min(state.cash, perPositionBudget, aggregateBudget);
-          if (!(aggregateBudget > 0)) {
+          const unpricedPositions = Object.keys(state.positions)
+            .filter(positionSymbol => !isFinitePositive(prices[positionSymbol]));
+          if (unpricedPositions.length) {
             action = "BLOCKED";
-            reason = "Aggregate exposure cap reached: " +
-              exposure.exposurePct.toFixed(1) + "% of equity invested (max " +
-              MAX_TOTAL_EXPOSURE_PCT + "%)";
+            reason = "Cannot verify aggregate exposure; fresh quotes missing for existing positions: " +
+              unpricedPositions.join(", ");
           } else {
-          const bought = executeBuy(state, symbol, {
-            ask: market.ask, stop: signal.stop, target: signal.target,
-            requestedQty: signal.qty, maxBudget: budget,
-            nowMs, entryCandleTime: bar.closeTime
-          });
-          if (bought.ok) {
-            events.push(bought.trade);
-            action = "PAPER_BUY";
-            reason = "Virtual purchase; estimated fee and slippage applied" +
-              (budget === aggregateBudget && aggregateBudget < perPositionBudget
-                ? "; size capped by the " + MAX_TOTAL_EXPOSURE_PCT +
-                  "% aggregate exposure limit" : "");
-          } else {
-            action = "BLOCKED"; reason = bought.reason;
-          }
+            const exposure = portfolioExposure(state, prices);
+            const aggregateBudget = exposure.equity * MAX_TOTAL_EXPOSURE_PCT / 100 -
+              exposure.exposureValue;
+            const perPositionBudget = exposure.equity * MAX_EXPOSURE_PCT / 100;
+            const budget = Math.min(state.cash, perPositionBudget, aggregateBudget);
+            if (!(aggregateBudget > 0)) {
+              action = "BLOCKED";
+              reason = "Aggregate exposure cap reached: " +
+                exposure.exposurePct.toFixed(1) + "% of equity invested (max " +
+                MAX_TOTAL_EXPOSURE_PCT + "%)";
+            } else {
+              const bought = executeBuy(state, symbol, {
+                ask: market.ask, stop: signal.stop, target: signal.target,
+                requestedQty: signal.qty, maxBudget: budget,
+                nowMs, entryCandleTime: bar.closeTime
+              });
+              if (bought.ok) {
+                events.push(bought.trade);
+                action = "PAPER_BUY";
+                reason = "Virtual purchase; estimated fee and slippage applied" +
+                  (budget === aggregateBudget && aggregateBudget < perPositionBudget
+                    ? "; size capped by the " + MAX_TOTAL_EXPOSURE_PCT +
+                      "% aggregate exposure limit" : "");
+              } else {
+                action = "BLOCKED"; reason = bought.reason;
+              }
+            }
           }
         }
       }
@@ -386,8 +418,8 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
           ? Number(signal.resistanceDistanceAtr.toFixed(3)) : null,
         passed: signal.passed, total: signal.total,
         failedGateCount: signal.failedGateCount,
-        nearMiss: gapBlocked ? false : signal.nearMiss === true,
-        nearMissDirection: gapBlocked ? null : (signal.nearMissDirection || null),
+        nearMiss: dataBlocked ? false : signal.nearMiss === true,
+        nearMissDirection: dataBlocked ? null : (signal.nearMissDirection || null),
         blockingCheckNames: signal.blockingCheckNames || [],
         indicators: {
           rsi: bar.rsi, adx: bar.adx, atr: bar.atr, atrPct: bar.atrPct,
@@ -404,11 +436,14 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
 
   if (!rows.length) throw new Error("No symbol data was collected; state was not advanced");
 
+  const unpricedOpenPositions = Object.keys(state.positions)
+    .filter(symbol => !isFinitePositive(prices[symbol]));
+  const valuationFresh = unpricedOpenPositions.length === 0;
   const equity = equityOf(state, prices);
   const exposure = portfolioExposure(state, prices);
-  state.peakEquity = Math.max(state.peakEquity, equity);
-  const drawdownPct = state.peakEquity > 0
-    ? Math.max(0, (state.peakEquity - equity) / state.peakEquity * 100) : 0;
+  if (valuationFresh) state.peakEquity = Math.max(state.peakEquity, equity);
+  const drawdownPct = valuationFresh && state.peakEquity > 0
+    ? Math.max(0, (state.peakEquity - equity) / state.peakEquity * 100) : null;
   const report = {
     schema: 1, mode: "paper", cycleStartedAt: new Date(nowMs).toISOString(),
     cycleHours: 2, source: "Binance public Spot API", symbols: rows, errors,
@@ -417,6 +452,8 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
     newTrades: events, closedTrades: closed,
     portfolio: {
       initialCash: state.initialCash, cash: state.cash, equity,
+      valuationStatus: valuationFresh ? "fresh" : "stale-mark-fallback",
+      unpricedOpenPositions,
       realizedPnl: state.realizedPnlTotal, drawdownPct,
       peakEquity: state.peakEquity,
       totalExposureValue: exposure.exposureValue,
@@ -430,7 +467,7 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
       "One decision per two-hour scheduled run, using 1h candles and 4h/1d confirmations.",
       "Stops and targets are checked against every newly closed hourly candle since the previous successful cycle, except the candle that contains the entry fill (its high/low partly predates the entry); if stop and target touch in the same candle, stop is assumed first. Intracandle fills remain approximate.",
       "Near-miss means WAIT with a directional trend bias and at most two failed checklist gates. It is analysis only and never relaxes a gate.",
-      "A candle gap inside the trailing " + CONTINUITY_GATE_BARS + "-bar window of any timeframe forces WAIT and blocks new entries for that symbol (fail closed); stop/target exits still run.",
+      "Candle gaps or malformed, duplicate or out-of-order candles in fetched analysis data force WAIT and block new entries for that symbol (fail closed); stop/target exits still run.",
       "Aggregate exposure is capped at " + MAX_TOTAL_EXPOSURE_PCT + "% of equity (" + MAX_OPEN_POSITIONS + " x " + MAX_EXPOSURE_PCT + "%). Drawdown is reported but has no kill-switch: no drawdown limit exists in the current settings to derive one from.",
       "No automatic parameter tuning; strategy changes require out-of-sample validation."
     ]
@@ -480,23 +517,32 @@ async function fetchSymbolData(symbol) {
       await fetchJson("/api/v3/klines?symbol=" + symbol + "&interval=" + interval +
         "&limit=" + HISTORY_LIMIT),
       Date.now());
-    if (parsed.dropped.invalid > 0 || parsed.dropped.duplicate > 0) {
+    if (parsed.dropped.invalid > 0 || parsed.dropped.duplicate > 0 ||
+        parsed.dropped.outOfOrder > 0) {
       console.warn(symbol + " " + interval + ": dropped " + parsed.dropped.invalid +
-        " invalid and " + parsed.dropped.duplicate + " duplicate candles of " +
-        parsed.received + " received; continuity gate decides tradability.");
+        " invalid, " + parsed.dropped.duplicate + " duplicate and " +
+        parsed.dropped.outOfOrder + " out-of-order candles of " +
+        parsed.received + " received; data-integrity gate blocks new entries.");
     }
     return { bars: Engine.enrich(parsed.bars), dropped: parsed.dropped };
   };
-  const [one, four, day, ticker, book] = await Promise.all([
+  const [one, four, day, ticker, book, trades] = await Promise.all([
     bars("1h"), bars("4h"), bars("1d"),
     fetchJson("/api/v3/ticker/24hr?symbol=" + symbol),
-    fetchJson("/api/v3/ticker/bookTicker?symbol=" + symbol)
+    fetchJson("/api/v3/ticker/bookTicker?symbol=" + symbol),
+    fetchJson("/api/v3/trades?symbol=" + symbol + "&limit=1")
   ]);
+  if (!ticker || ticker.symbol !== symbol ||
+      !Number.isFinite(Number(ticker.priceChangePercent)) ||
+      !book || book.symbol !== symbol) {
+    throw new Error("Binance ticker or order-book response is invalid");
+  }
+  const latestTrade = validateLatestTrade(trades, Date.now());
   return {
     one: one.bars, four: four.bars, day: day.bars,
     droppedCandles: { "1h": one.dropped, "4h": four.dropped, "1d": day.dropped },
     market: {
-      price: Number(ticker.lastPrice), closeTime: Number(ticker.closeTime),
+      price: latestTrade.price, closeTime: latestTrade.time,
       change: Number(ticker.priceChangePercent),
       bid: Number(book.bidPrice), ask: Number(book.askPrice)
     }
@@ -517,8 +563,12 @@ function renderMarkdown(report, state) {
     "- Virtual cash: " + state.cash.toFixed(2) + " USDT",
     "- Estimated equity: " + report.portfolio.equity.toFixed(2) + " USDT",
     "- Realized P/L: " + report.portfolio.realizedPnl.toFixed(2) + " USDT",
-    "- Drawdown from peak equity: " + Number(report.portfolio.drawdownPct || 0).toFixed(2) +
-      " % (reported only; no kill-switch limit is configured)",
+    "- Mark-to-market valuation: " + (report.portfolio.valuationStatus || "unknown") +
+      (report.portfolio.unpricedOpenPositions && report.portfolio.unpricedOpenPositions.length
+        ? " (missing fresh quotes: " + report.portfolio.unpricedOpenPositions.join(", ") + ")" : ""),
+    "- Drawdown from peak equity: " + (Number.isFinite(report.portfolio.drawdownPct)
+      ? report.portfolio.drawdownPct.toFixed(2) + " % (reported only; no kill-switch limit is configured)"
+      : "not calculated because one or more open positions lack a fresh quote"),
     "- Total exposure: " + Number(report.portfolio.totalExposurePct || 0).toFixed(1) +
       " % of equity (aggregate cap " + report.portfolio.maxTotalExposurePct + " %)",
     "- Open positions: " + report.portfolio.openPositions,
@@ -544,15 +594,22 @@ function renderMarkdown(report, state) {
     ? nearMiss.mostCommonBlockingConditions.map(c =>
         "  - " + c.name + ": " + c.count + " (" + c.symbols.join(", ") + ")")
     : ["  - None"]));
-  const gapRows = report.symbols.filter(r => r.dataQuality && r.dataQuality.entryBlocked);
-  if (gapRows.length) {
-    lines.push("", "## Data gaps (fail closed)", "");
-    for (const r of gapRows) {
+  const dataBlockedRows = report.symbols.filter(r => r.dataQuality && r.dataQuality.entryBlocked);
+  if (dataBlockedRows.length) {
+    lines.push("", "## Data quality blocks (fail closed)", "");
+    for (const r of dataBlockedRows) {
       for (const [timeframe, q] of Object.entries(r.dataQuality.timeframes)) {
         for (const gap of q.gaps) {
           lines.push("- " + r.symbol + " " + timeframe + ": " + gap.type + ", " +
             gap.missingCandles + " missing candle(s) before " +
             new Date(gap.toTime).toISOString() + "; new entries blocked");
+        }
+        if (q.integrityDrops > 0) {
+          const d = q.droppedCandles || {};
+          lines.push("- " + r.symbol + " " + timeframe + ": " + q.integrityDrops +
+            " integrity row(s) dropped (invalid " + (d.invalid || 0) +
+            ", duplicate " + (d.duplicate || 0) + ", out-of-order " +
+            (d.outOfOrder || 0) + "); new entries blocked");
         }
       }
     }
@@ -602,5 +659,5 @@ module.exports = {
   SYMBOLS, FEE_PCT, SLIPPAGE_PCT, MAX_OPEN_POSITIONS, MAX_EXPOSURE_PCT,
   MAX_TOTAL_EXPOSURE_PCT, HISTORY_LIMIT, CONTINUITY_GATE_BARS,
   blankState, normalizeState, equityOf, portfolioExposure, summarizeNearMisses,
-  dataQualityFor, executeBuy, executeSell, runCycle, renderMarkdown
+  dataQualityFor, validateLatestTrade, executeBuy, executeSell, runCycle, renderMarkdown
 };
