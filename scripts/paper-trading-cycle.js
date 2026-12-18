@@ -517,10 +517,12 @@ async function fetchSymbolData(symbol) {
       await fetchJson("/api/v3/klines?symbol=" + symbol + "&interval=" + interval +
         "&limit=" + HISTORY_LIMIT),
       Date.now());
-    if (parsed.dropped.invalid > 0 || parsed.dropped.duplicate > 0) {
+    if (parsed.dropped.invalid > 0 || parsed.dropped.duplicate > 0 ||
+        parsed.dropped.outOfOrder > 0) {
       console.warn(symbol + " " + interval + ": dropped " + parsed.dropped.invalid +
-        " invalid and " + parsed.dropped.duplicate + " duplicate candles of " +
-        parsed.received + " received; continuity gate decides tradability.");
+        " invalid, " + parsed.dropped.duplicate + " duplicate and " +
+        parsed.dropped.outOfOrder + " out-of-order candles of " +
+        parsed.received + " received; data-integrity gate blocks new entries.");
     }
     return { bars: Engine.enrich(parsed.bars), dropped: parsed.dropped };
   };
