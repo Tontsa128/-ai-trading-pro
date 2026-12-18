@@ -189,16 +189,18 @@
     var tasks = [];
 
     if (needTrade) {
-      tasks.push(fetchMarketJson("ticker24hr", symbol).then(function (data) {
+      tasks.push(fetchMarketJson("trades", symbol).then(function (trades) {
         if (symbol !== state.symbol) return;
-        var p = n(data && data.lastPrice), closeTime = n(data && data.closeTime), receivedAt = Date.now();
-        var age = closeTime === null ? Infinity : receivedAt - closeTime;
-        if (p === null || p <= 0 || !Number.isFinite(age) || age < -1000 || age > 5000) {
-          throw new Error("Binance REST-kauppahinta puuttuu tai on vanhentunut.");
+        var trade = Array.isArray(trades) && trades.length ? trades[0] : null;
+        var p = n(trade && trade.price), tradeTime = n(trade && trade.time), checkedAt = Date.now();
+        var age = tradeTime === null ? Infinity : checkedAt - tradeTime;
+        if (p === null || p <= 0 || tradeTime === null || !Number.isSafeInteger(tradeTime) ||
+            !Number.isFinite(age) || age < 0 || age > 5000) {
+          throw new Error("Binance REST-viimeisin kauppa puuttuu tai on vanhentunut.");
         }
         if (!state.lastTradeAt || Date.now() - state.lastTradeAt > 2500) {
           state.tradePrice = p;
-          state.lastTradeAt = receivedAt;
+          state.lastTradeAt = tradeTime;
           state.tradeSource = "REST";
         }
         state.restError = null;
