@@ -309,7 +309,7 @@ function cycleData(raw, nowMs, spread = 0.0001) {
       lastPrice: 100, entryTime: new Date(now).toISOString() }
   };
   const capped = await runCycle({
-    state: cappedState, symbols: ["BTCUSDT"],
+    state: cappedState, symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     fetchSymbolData: async () => buyData, nowMs: now
   });
   assert.equal(capped.report.symbols[0].signal, "BUY");
@@ -331,14 +331,33 @@ function cycleData(raw, nowMs, spread = 0.0001) {
       lastPrice: 100, entryTime: new Date(now).toISOString() }
   };
   const downsized = await runCycle({
-    state: downsizedState, symbols: ["BTCUSDT"],
+    state: downsizedState, symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     fetchSymbolData: async () => buyData, nowMs: now
   });
   assert.equal(downsized.report.symbols[0].action, "PAPER_BUY");
   assert.ok(downsized.state.positions.BTCUSDT.costBasis <= 100 + 1e-9,
     "entry is downsized to the remaining aggregate budget, cost was " +
     downsized.state.positions.BTCUSDT.costBasis);
-  assert.match(downsized.report.symbols[0].reason, /aggregate exposure limit/);
+  assert.match(downsized.report.symbols.find(r => r.symbol === "BTCUSDT").reason, /aggregate exposure limit/);
+
+  // A new entry must be blocked if an existing holding cannot be marked
+  // with a fresh quote; stale lastPrice must not understate aggregate exposure.
+  const unpricedState = blankState();
+  unpricedState.positions.ETHUSDT = {
+    qty: 3, entry: 100, costBasis: 300, stop: 90, target: 120,
+    lastPrice: 100, entryTime: new Date(now).toISOString()
+  };
+  const unpricedCycle = await runCycle({
+    state: unpricedState, symbols: ["BTCUSDT", "ETHUSDT"],
+    fetchSymbolData: async symbol => {
+      if (symbol === "ETHUSDT") throw new Error("quote unavailable");
+      return buyData;
+    }, nowMs: now
+  });
+  const blockedUnpriced = unpricedCycle.report.symbols.find(r => r.symbol === "BTCUSDT");
+  assert.equal(blockedUnpriced.action, "BLOCKED");
+  assert.match(blockedUnpriced.reason, /fresh quotes missing/);
+  assert.equal(unpricedCycle.state.positions.BTCUSDT, undefined);
 
   // --- Entry-containing candle must not trigger an exit --------------------
   const entryRaw = raw.slice();
