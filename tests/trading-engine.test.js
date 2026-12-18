@@ -49,6 +49,21 @@ const parsed = E.parseKlines([
 ], now);
 assert.equal(parsed.length, 1, "unfinished candles are excluded");
 assert.equal(parsed[0].close, 101);
+const duplicateDiagnostics = E.parseKlinesWithDiagnostics([
+  candle(100, 1000, 100, 102, 99, 101, 20),
+  candle(100, 1000, 100, 102, 99, 101, 20)
+], now);
+assert.equal(duplicateDiagnostics.dropped.duplicate, 1,
+  "duplicate closed candles are counted rather than silently hidden");
+const outOfOrderDiagnostics = E.parseKlinesWithDiagnostics([
+  candle(100, 1000, 100, 102, 99, 101, 20),
+  candle(300, 3000, 101, 103, 100, 102, 25),
+  candle(200, 2000, 102, 104, 101, 103, 25)
+], now);
+assert.equal(outOfOrderDiagnostics.dropped.outOfOrder, 1,
+  "out-of-order source candles are not silently sorted into a valid series");
+assert.equal(E.checkCandleContinuity(outOfOrderDiagnostics.bars, 100).ok, false,
+  "dropping an out-of-order candle leaves a continuity failure");
 
 function makeBars(length, breakAfter) {
   const bars = [];
