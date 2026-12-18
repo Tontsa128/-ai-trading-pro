@@ -45,7 +45,7 @@
   function parseKlinesWithDiagnostics(raw, nowMs) {
     var now = nowMs || Date.now();
     if (!Array.isArray(raw)) throw new Error("Markkinadata ei ole odotetussa muodossa.");
-    var dropped = { unfinished: 0, invalid: 0, duplicate: 0, total: 0 };
+    var dropped = { unfinished: 0, invalid: 0, duplicate: 0, outOfOrder: 0, total: 0 };
     var closed = raw.filter(function (k) {
       if (!Array.isArray(k)) { dropped.invalid++; return false; }
       if (!(Number(k[6]) < now)) { dropped.unfinished++; return false; }
@@ -54,18 +54,27 @@
     var valid = closed.map(function (k) {
         return { time: Number(k[0]), closeTime: Number(k[6]), open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] };
       }).filter(function (b) {
-        var ok = [b.time,b.closeTime,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) && b.closeTime > b.time && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 && b.high >= Math.max(b.open,b.close,b.low) && b.low <= Math.min(b.open,b.close,b.high);
+        var ok = [b.time,b.closeTime,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite) && Number.isSafeInteger(b.time) && Number.isSafeInteger(b.closeTime) && b.time >= 0 && b.closeTime > b.time && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0 && b.volume >= 0 && b.high >= Math.max(b.open,b.close,b.low) && b.low <= Math.min(b.open,b.close,b.high);
         if (!ok) dropped.invalid++;
         return ok;
-      }).sort(function (a, b) { return a.time - b.time; });
-    // Duplicate candles (e.g. overlapping paginated fetches) would
-    // double-count one interval in every indicator; keep the first.
-    var seen = {};
+      });
+    // Preserve source order; sorting would conceal upstream ordering defects.
+    var seen = Object.create(null), previousTime = -1;
     var bars = valid.filter(function (b) {
-      if (seen[b.time]) { dropped.duplicate++; return false; }
-      seen[b.time] = true; return true;
+      var key = String(b.time);
+      if (Object.prototype.hasOwnProperty.call(seen, key)) {
+        dropped.duplicate++;
+        return false;
+      }
+      seen[key] = true;
+      if (b.time <= previousTime) {
+        dropped.outOfOrder++;
+        return false;
+      }
+      previousTime = b.time;
+      return true;
     });
-    dropped.total = dropped.unfinished + dropped.invalid + dropped.duplicate;
+    dropped.total = dropped.unfinished + dropped.invalid + dropped.duplicate + dropped.outOfOrder;
     return { bars: bars, dropped: dropped, received: raw.length };
   }
   function parseKlines(raw, nowMs) {
