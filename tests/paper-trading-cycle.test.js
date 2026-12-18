@@ -284,7 +284,7 @@ function cycleData(raw, nowMs, spread = 0.0001) {
   assert.equal(gapCycle.report.symbols[0].dataQuality.timeframes["1h"].gaps[0].missingCandles, 1);
   assert.equal(gapCycle.report.symbols[0].nearMiss, false,
     "gap-blocked symbols are not near-misses");
-  assert.match(renderMarkdown(gapCycle.report, gapCycle.state), /Data gaps \(fail closed\)/);
+  assert.match(renderMarkdown(gapCycle.report, gapCycle.state), /Data quality blocks \(fail closed\)/);
 
   // A gap older than the trailing 220-bar gate window is reported but does
   // not block: the trailing window alone is a complete analysis history.
