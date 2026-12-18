@@ -312,10 +312,11 @@ function cycleData(raw, nowMs, spread = 0.0001) {
     state: cappedState, symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     fetchSymbolData: async () => buyData, nowMs: now
   });
-  assert.equal(capped.report.symbols[0].signal, "BUY");
-  assert.equal(capped.report.symbols[0].action, "BLOCKED",
+  const cappedBtc = capped.report.symbols.find(r => r.symbol === "BTCUSDT");
+  assert.equal(cappedBtc.signal, "BUY");
+  assert.equal(cappedBtc.action, "BLOCKED",
     "60% already invested blocks a third entry");
-  assert.match(capped.report.symbols[0].reason, /Aggregate exposure cap/);
+  assert.match(cappedBtc.reason, /Aggregate exposure cap/);
   assert.equal(capped.state.positions.BTCUSDT, undefined);
   assert.equal(capped.report.portfolio.maxTotalExposurePct, 60);
   assert.ok(Math.abs(capped.report.portfolio.totalExposurePct - 60) < 1e-9);
@@ -334,7 +335,7 @@ function cycleData(raw, nowMs, spread = 0.0001) {
     state: downsizedState, symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     fetchSymbolData: async () => buyData, nowMs: now
   });
-  assert.equal(downsized.report.symbols[0].action, "PAPER_BUY");
+  assert.equal(downsized.report.symbols.find(r => r.symbol === "BTCUSDT").action, "PAPER_BUY");
   assert.ok(downsized.state.positions.BTCUSDT.costBasis <= 100 + 1e-9,
     "entry is downsized to the remaining aggregate budget, cost was " +
     downsized.state.positions.BTCUSDT.costBasis);
