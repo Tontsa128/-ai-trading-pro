@@ -436,11 +436,14 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
 
   if (!rows.length) throw new Error("No symbol data was collected; state was not advanced");
 
+  const unpricedOpenPositions = Object.keys(state.positions)
+    .filter(symbol => !isFinitePositive(prices[symbol]));
+  const valuationFresh = unpricedOpenPositions.length === 0;
   const equity = equityOf(state, prices);
   const exposure = portfolioExposure(state, prices);
-  state.peakEquity = Math.max(state.peakEquity, equity);
-  const drawdownPct = state.peakEquity > 0
-    ? Math.max(0, (state.peakEquity - equity) / state.peakEquity * 100) : 0;
+  if (valuationFresh) state.peakEquity = Math.max(state.peakEquity, equity);
+  const drawdownPct = valuationFresh && state.peakEquity > 0
+    ? Math.max(0, (state.peakEquity - equity) / state.peakEquity * 100) : null;
   const report = {
     schema: 1, mode: "paper", cycleStartedAt: new Date(nowMs).toISOString(),
     cycleHours: 2, source: "Binance public Spot API", symbols: rows, errors,
@@ -449,6 +452,8 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
     newTrades: events, closedTrades: closed,
     portfolio: {
       initialCash: state.initialCash, cash: state.cash, equity,
+      valuationStatus: valuationFresh ? "fresh" : "stale-mark-fallback",
+      unpricedOpenPositions,
       realizedPnl: state.realizedPnlTotal, drawdownPct,
       peakEquity: state.peakEquity,
       totalExposureValue: exposure.exposureValue,
@@ -556,8 +561,12 @@ function renderMarkdown(report, state) {
     "- Virtual cash: " + state.cash.toFixed(2) + " USDT",
     "- Estimated equity: " + report.portfolio.equity.toFixed(2) + " USDT",
     "- Realized P/L: " + report.portfolio.realizedPnl.toFixed(2) + " USDT",
-    "- Drawdown from peak equity: " + Number(report.portfolio.drawdownPct || 0).toFixed(2) +
-      " % (reported only; no kill-switch limit is configured)",
+    "- Mark-to-market valuation: " + (report.portfolio.valuationStatus || "unknown") +
+      (report.portfolio.unpricedOpenPositions && report.portfolio.unpricedOpenPositions.length
+        ? " (missing fresh quotes: " + report.portfolio.unpricedOpenPositions.join(", ") + ")" : ""),
+    "- Drawdown from peak equity: " + (Number.isFinite(report.portfolio.drawdownPct)
+      ? report.portfolio.drawdownPct.toFixed(2) + " % (reported only; no kill-switch limit is configured)"
+      : "not calculated because one or more open positions lack a fresh quote"),
     "- Total exposure: " + Number(report.portfolio.totalExposurePct || 0).toFixed(1) +
       " % of equity (aggregate cap " + report.portfolio.maxTotalExposurePct + " %)",
     "- Open positions: " + report.portfolio.openPositions,
