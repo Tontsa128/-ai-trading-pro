@@ -275,7 +275,11 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
   const state = normalizeState(rawState);
   const rows = [], errors = [], events = [], closed = [], prices = {};
 
-  for (const symbol of symbols) {
+  // Process existing holdings first so every current position mark is
+  // refreshed before a new entry evaluates the aggregate exposure cap.
+  const orderedSymbols = symbols.slice().sort((a, b) =>
+    Number(Boolean(state.positions[b])) - Number(Boolean(state.positions[a])));
+  for (const symbol of orderedSymbols) {
     try {
       const { one, four, day, market, droppedCandles } = await fetchSymbolData(symbol);
       if (!Array.isArray(one) || !Array.isArray(four) || !Array.isArray(day) ||
@@ -359,32 +363,40 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         } else if (Object.keys(state.positions).length >= MAX_OPEN_POSITIONS) {
           action = "BLOCKED"; reason = "Maximum " + MAX_OPEN_POSITIONS + " open paper positions";
         } else {
-          const exposure = portfolioExposure(state, prices);
-          const aggregateBudget = exposure.equity * MAX_TOTAL_EXPOSURE_PCT / 100 -
-            exposure.exposureValue;
-          const perPositionBudget = exposure.equity * MAX_EXPOSURE_PCT / 100;
-          const budget = Math.min(state.cash, perPositionBudget, aggregateBudget);
-          if (!(aggregateBudget > 0)) {
+          const unpricedPositions = Object.keys(state.positions)
+            .filter(positionSymbol => !isFinitePositive(prices[positionSymbol]));
+          if (unpricedPositions.length) {
             action = "BLOCKED";
-            reason = "Aggregate exposure cap reached: " +
-              exposure.exposurePct.toFixed(1) + "% of equity invested (max " +
-              MAX_TOTAL_EXPOSURE_PCT + "%)";
+            reason = "Cannot verify aggregate exposure; fresh quotes missing for existing positions: " +
+              unpricedPositions.join(", ");
           } else {
-          const bought = executeBuy(state, symbol, {
-            ask: market.ask, stop: signal.stop, target: signal.target,
-            requestedQty: signal.qty, maxBudget: budget,
-            nowMs, entryCandleTime: bar.closeTime
-          });
-          if (bought.ok) {
-            events.push(bought.trade);
-            action = "PAPER_BUY";
-            reason = "Virtual purchase; estimated fee and slippage applied" +
-              (budget === aggregateBudget && aggregateBudget < perPositionBudget
-                ? "; size capped by the " + MAX_TOTAL_EXPOSURE_PCT +
-                  "% aggregate exposure limit" : "");
-          } else {
-            action = "BLOCKED"; reason = bought.reason;
-          }
+            const exposure = portfolioExposure(state, prices);
+            const aggregateBudget = exposure.equity * MAX_TOTAL_EXPOSURE_PCT / 100 -
+              exposure.exposureValue;
+            const perPositionBudget = exposure.equity * MAX_EXPOSURE_PCT / 100;
+            const budget = Math.min(state.cash, perPositionBudget, aggregateBudget);
+            if (!(aggregateBudget > 0)) {
+              action = "BLOCKED";
+              reason = "Aggregate exposure cap reached: " +
+                exposure.exposurePct.toFixed(1) + "% of equity invested (max " +
+                MAX_TOTAL_EXPOSURE_PCT + "%)";
+            } else {
+              const bought = executeBuy(state, symbol, {
+                ask: market.ask, stop: signal.stop, target: signal.target,
+                requestedQty: signal.qty, maxBudget: budget,
+                nowMs, entryCandleTime: bar.closeTime
+              });
+              if (bought.ok) {
+                events.push(bought.trade);
+                action = "PAPER_BUY";
+                reason = "Virtual purchase; estimated fee and slippage applied" +
+                  (budget === aggregateBudget && aggregateBudget < perPositionBudget
+                    ? "; size capped by the " + MAX_TOTAL_EXPOSURE_PCT +
+                      "% aggregate exposure limit" : "");
+              } else {
+                action = "BLOCKED"; reason = bought.reason;
+              }
+            }
           }
         }
       }
