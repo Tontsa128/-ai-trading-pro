@@ -59,6 +59,11 @@ assert.ok(!liveDashboard.includes("num(s && s.score, 0) + '%'") &&
 const liveGuards = fs.readFileSync("public/live-signal-guards.js", "utf8");
 assert.ok(liveDashboard.includes("refreshRestFallback") && liveDashboard.includes("setInterval(refreshRestFallback, 2000)") && liveDashboard.includes("state.tradeSource = \"REST\"") && liveDashboard.includes("state.bookSource = \"REST\""),
   "live dashboard must automatically fall back to fresh Binance REST quotes when WebSocket data is stale");
+assert.ok(liveDashboard.includes('fetchMarketJson("trades", symbol)') &&
+  liveDashboard.includes("tradeTime = n(trade && trade.time)") &&
+  liveDashboard.includes("state.lastTradeAt = tradeTime") &&
+  !liveDashboard.includes("var p = n(data && data.lastPrice), closeTime = n(data && data.closeTime)"),
+  "REST fallback must use the exchange's latest trade timestamp, never the 24h ticker window closeTime");
 assert.ok(liveDashboard.includes("state.chartLive = enriched[enriched.length - 1]") && liveDashboard.includes("closeTime >= Date.now()"),
   "REST fallback must update the current chart candle only from a validated, still-open Binance candle");
 assert.ok(liveDashboard.includes("TradingEngine.evaluateSignal(main, higher") && liveDashboard.includes("var decision = state.decision"),
