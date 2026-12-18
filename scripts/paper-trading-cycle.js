@@ -58,6 +58,7 @@ const INITIAL_CASH = 1000;
 // A 1h candle older than this means the feed is stale: record an error and
 // do not trade or advance the symbol's watermark.
 const MAX_CANDLE_AGE_MS = 2.25 * 60 * 60 * 1000;
+const MAX_LAST_TRADE_AGE_MS = 30 * 1000;
 
 function blankState() {
   return {
@@ -69,6 +70,20 @@ function blankState() {
 }
 
 function isFinitePositive(v) { return Number.isFinite(v) && v > 0; }
+
+// The 24h ticker closeTime is a rolling-window timestamp, not a reliable
+// last-trade timestamp. Freshness must use /api/v3/trades.
+function validateLatestTrade(trades, nowMs = Date.now()) {
+  const trade = Array.isArray(trades) && trades.length ? trades[0] : null;
+  const price = Number(trade && trade.price);
+  const time = Number(trade && trade.time);
+  if (!Number.isFinite(price) || price <= 0 ||
+      !Number.isSafeInteger(time) || time <= 0 || time > nowMs ||
+      nowMs - time > MAX_LAST_TRADE_AGE_MS) {
+    throw new Error("Latest Binance trade is missing, invalid, future-dated or stale");
+  }
+  return { price, time };
+}
 
 // Validate persisted state and fill in fields added by newer versions.
 // Anything corrupt fails closed: we refuse to trade rather than guessing
@@ -196,10 +211,13 @@ function executeBuy(state, symbol, { ask, stop, target, requestedQty, maxBudget,
   if (!isFinitePositive(stop) || !isFinitePositive(target) || stop >= fill || target <= fill) {
     return { ok: false, reason: "Stop/target risk guard rejected trade" };
   }
+  if (!isFinitePositive(requestedQty)) {
+    return { ok: false, reason: "Invalid requested paper quantity" };
+  }
   const budget = Math.min(state.cash, Number.isFinite(maxBudget) ? maxBudget : state.cash);
   if (!(budget > 0)) return { ok: false, reason: "Insufficient paper cash" };
   const qtyByBudget = budget / (fill * (1 + FEE_PCT / 100));
-  const qty = isFinitePositive(requestedQty) ? Math.min(requestedQty, qtyByBudget) : qtyByBudget;
+  const qty = Math.min(requestedQty, qtyByBudget);
   if (!isFinitePositive(qty)) return { ok: false, reason: "Position size is zero" };
   const fee = fill * qty * FEE_PCT / 100;
   const costBasis = fill * qty + fee;
@@ -487,16 +505,23 @@ async function fetchSymbolData(symbol) {
     }
     return { bars: Engine.enrich(parsed.bars), dropped: parsed.dropped };
   };
-  const [one, four, day, ticker, book] = await Promise.all([
+  const [one, four, day, ticker, book, trades] = await Promise.all([
     bars("1h"), bars("4h"), bars("1d"),
     fetchJson("/api/v3/ticker/24hr?symbol=" + symbol),
-    fetchJson("/api/v3/ticker/bookTicker?symbol=" + symbol)
+    fetchJson("/api/v3/ticker/bookTicker?symbol=" + symbol),
+    fetchJson("/api/v3/trades?symbol=" + symbol + "&limit=1")
   ]);
+  if (!ticker || ticker.symbol !== symbol ||
+      !Number.isFinite(Number(ticker.priceChangePercent)) ||
+      !book || book.symbol !== symbol) {
+    throw new Error("Binance ticker or order-book response is invalid");
+  }
+  const latestTrade = validateLatestTrade(trades, Date.now());
   return {
     one: one.bars, four: four.bars, day: day.bars,
     droppedCandles: { "1h": one.dropped, "4h": four.dropped, "1d": day.dropped },
     market: {
-      price: Number(ticker.lastPrice), closeTime: Number(ticker.closeTime),
+      price: latestTrade.price, closeTime: latestTrade.time,
       change: Number(ticker.priceChangePercent),
       bid: Number(book.bidPrice), ask: Number(book.askPrice)
     }
@@ -602,5 +627,5 @@ module.exports = {
   SYMBOLS, FEE_PCT, SLIPPAGE_PCT, MAX_OPEN_POSITIONS, MAX_EXPOSURE_PCT,
   MAX_TOTAL_EXPOSURE_PCT, HISTORY_LIMIT, CONTINUITY_GATE_BARS,
   blankState, normalizeState, equityOf, portfolioExposure, summarizeNearMisses,
-  dataQualityFor, executeBuy, executeSell, runCycle, renderMarkdown
+  dataQualityFor, validateLatestTrade, executeBuy, executeSell, runCycle, renderMarkdown
 };
