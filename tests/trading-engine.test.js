@@ -55,6 +55,11 @@ const duplicateDiagnostics = E.parseKlinesWithDiagnostics([
 ], now);
 assert.equal(duplicateDiagnostics.dropped.duplicate, 1,
   "duplicate closed candles are counted rather than silently hidden");
+const malformedTimestampDiagnostics = E.parseKlinesWithDiagnostics([
+  [100, "100", "110", "95", "105", "1"]
+], now);
+assert.equal(malformedTimestampDiagnostics.dropped.invalid, 1,
+  "a malformed row without a close timestamp is invalid, not a harmless unfinished candle");
 const outOfOrderDiagnostics = E.parseKlinesWithDiagnostics([
   candle(100, 1000, 100, 102, 99, 101, 20),
   candle(300, 3000, 101, 103, 100, 102, 25),
