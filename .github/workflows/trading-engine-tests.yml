@@ -23,10 +23,7 @@ jobs:
       - run: npm test
       - name: Run Python indicator unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
-      - name: Checkout paper-data branch for paper exit regression tests
-        uses: actions/checkout@v4
-        with:
-          ref: paper-data
-          path: paper-data
-      - name: Test conservative paper exit fills
-        run: node paper-data/tests/paper-exit.test.js
+      - name: Test canonical paper cycle and conservative paper exit fills
+        run: |
+          node tests/paper-exit.test.js
+          node tests/paper-trading-cycle.test.js
