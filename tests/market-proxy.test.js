@@ -29,7 +29,7 @@ async function invoke(query, mockFetch, method) {
     async url => {
       calls.push(String(url));
       if (calls.length === 1) return { ok: false, status: 503, json: async () => ({}) };
-      return { ok: true, status: 200, json: async () => ({ symbol: "BTCUSDT", lastPrice: "65000" }) };
+      return { ok: true, status: 200, json: async () => ({ symbol: "BTCUSDT", lastPrice: "65000", priceChangePercent: "1.2", closeTime: Date.now() }) };
     }
   );
   assert.equal(fallback.statusCode, 200);
@@ -60,6 +60,40 @@ async function invoke(query, mockFetch, method) {
 
   const wrongMethod = await invoke({ endpoint: "ticker24hr", symbol: "BTCUSDT" }, undefined, "POST");
   assert.equal(wrongMethod.statusCode, 405);
+
+  const validTrade = await invoke({ endpoint: "trades", symbol: "BTCUSDT" },
+    async url => {
+      assert.match(String(url), /\/api\/v3\/trades\?symbol=BTCUSDT&limit=1$/);
+      return { ok: true, status: 200, json: async () => [
+        { id: 7, price: "65000", qty: "0.01", time: Date.now() - 1000 }
+      ] };
+    });
+  assert.equal(validTrade.statusCode, 200, "fresh latest trade must pass");
+  assert.ok(validTrade.headers["X-Market-Event-Time"], "latest trade time is exposed separately");
+
+  const staleTrade = await invoke({ endpoint: "trades", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => [
+      { id: 7, price: "65000", qty: "0.01", time: Date.now() - 6000 }
+    ] }));
+  assert.equal(staleTrade.statusCode, 502, "stale last trade must fail closed");
+
+  const futureTrade = await invoke({ endpoint: "trades", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => [
+      { id: 7, price: "65000", qty: "0.01", time: Date.now() + 1000 }
+    ] }));
+  assert.equal(futureTrade.statusCode, 502, "future-dated last trade must fail closed");
+
+  const invalidBook = await invoke({ endpoint: "bookTicker", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({
+      symbol: "BTCUSDT", bidPrice: "101", askPrice: "100"
+    }) }));
+  assert.equal(invalidBook.statusCode, 502, "crossed book must fail closed");
+
+  const validBook = await invoke({ endpoint: "bookTicker", symbol: "BTCUSDT" },
+    async () => ({ ok: true, status: 200, json: async () => ({
+      symbol: "BTCUSDT", bidPrice: "100", askPrice: "101"
+    }) }));
+  assert.equal(validBook.statusCode, 200, "valid order book must pass");
 
   // 429/418: stop at the first rate-limited source (the limit is IP-based,
   // so trying the remaining hosts only extends it) and forward Retry-After.
