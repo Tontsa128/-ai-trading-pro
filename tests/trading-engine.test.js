@@ -477,7 +477,7 @@ assert.ok(liveDashboardSource.includes('Promise.all(allTimeframes.map') &&
     [10800000, "101", "102", "100", "101.5", "10", 99999999999]
   ], 20000000);
   assert.equal(diag.bars.length, 2);
-  assert.deepEqual(diag.dropped, {unfinished: 1, invalid: 1, duplicate: 1, total: 3});
+  assert.deepEqual(diag.dropped, {unfinished: 1, invalid: 1, duplicate: 1, outOfOrder: 0, total: 3});
   assert.equal(diag.received, 5);
 
   // Breakeven barrier math (fast-paper target/stop audit numbers).
