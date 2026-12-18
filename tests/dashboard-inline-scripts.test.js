@@ -161,7 +161,7 @@ for (const needle of ["default-src 'self'", "https://cdn.plot.ly", "wss://stream
   assert.ok(cspReportOnly.value.includes(needle), "CSP report-only policy must include " + needle);
 }
 assert.equal(vercel.outputDirectory, "public", "Vercel still serves the canonical public dashboard");
-assert.equal(vercel.buildCommand, "npm test && node scripts/repair-mobile-chart.js",
+assert.equal(vercel.buildCommand, "npm test && python -m unittest discover -s tests -p \"test_*.py\" -v && node scripts/repair-mobile-chart.js",
   "Vercel runs the full regression suite before the dashboard verification");
 
 console.log("Dashboard tests passed: inline scripts parse, chart fallback is wired, single-owner/a11y/CSP guards hold, and heuristic scores are not shown as win probabilities.");
