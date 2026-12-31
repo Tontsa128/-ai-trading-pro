@@ -1,24 +1,29 @@
 {
   "schema": 1,
   "mode": "paper",
-  "cycleStartedAt": "2026-12-31T16:14:47.605Z",
+  "strategyProfile": {
+    "name": "experiment-either-confirmation",
+    "confirmation": "either"
+  },
+  "cycleStartedAt": "2026-12-31T16:21:03.404Z",
   "cycleHours": 2,
   "source": "Binance public Spot API",
   "symbols": [
     {
       "symbol": "BTCUSDT",
-      "price": 49542.55,
-      "change24hPct": 1.583,
-      "spreadPct": 0.00002018467158285322,
+      "price": 49459.31,
+      "change24hPct": 1.29,
+      "spreadPct": 0.000020219459986267572,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
       "lastClosedCandleAt": "2026-12-31T15:59:59.999Z",
-      "newClosedCandles": 2,
+      "newClosedCandles": 0,
       "signal": "WAIT",
       "rawSignal": "WAIT",
+      "strictShadowSignal": "WAIT",
       "dataQuality": {
         "entryBlocked": false,
         "gateBars": 220,
@@ -75,8 +80,8 @@
         "ADX (14) = 41,1; vähintään 18; DI+ 20,5 / DI− 24,7; ehto ei täyty",
         "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 2.66,
-      "resistanceDistanceAtr": 4.252,
+      "supportDistanceAtr": 2.496,
+      "resistanceDistanceAtr": 4.417,
       "passed": 11,
       "total": 15,
       "failedGateCount": 4,
@@ -86,7 +91,7 @@
         "MACD-histogrammi positiivinen (nousupainotteinen)",
         "RSI 50–68 (ei ylikuumentunut)",
         "ADX vähintään 18 ja ostajien suunta vahvempi",
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+        "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
         "rsi": 41.84972067738662,
@@ -106,18 +111,19 @@
     },
     {
       "symbol": "ETHUSDT",
-      "price": 1602.49,
-      "change24hPct": 1.934,
-      "spreadPct": 0.0006239996505596282,
+      "price": 1599.76,
+      "change24hPct": 1.527,
+      "spreadPct": 0.0006250449251034233,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
       "lastClosedCandleAt": "2026-12-31T15:59:59.999Z",
-      "newClosedCandles": 2,
+      "newClosedCandles": 0,
       "signal": "WAIT",
       "rawSignal": "WAIT",
+      "strictShadowSignal": "WAIT",
       "dataQuality": {
         "entryBlocked": false,
         "gateBars": 220,
@@ -173,8 +179,8 @@
         "RSI (14) = 46,8; vaadittu alue 50–68; ehto ei täyty",
         "4 h: Ei vahvistusta, 1 d: Ei vahvistusta; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 3.274,
-      "resistanceDistanceAtr": 3.562,
+      "supportDistanceAtr": 3.105,
+      "resistanceDistanceAtr": 3.732,
       "passed": 12,
       "total": 15,
       "failedGateCount": 3,
@@ -183,7 +189,7 @@
       "blockingCheckNames": [
         "MACD-histogrammi positiivinen (nousupainotteinen)",
         "RSI 50–68 (ei ylikuumentunut)",
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+        "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
         "rsi": 46.76473071605086,
@@ -203,18 +209,19 @@
     },
     {
       "symbol": "SOLUSDT",
-      "price": 59.7,
-      "change24hPct": 0.101,
-      "spreadPct": 0.016749015995306944,
+      "price": 59.5,
+      "change24hPct": -0.302,
+      "spreadPct": 0.01680531047810774,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
       "lastClosedCandleAt": "2026-12-31T15:59:59.999Z",
-      "newClosedCandles": 2,
+      "newClosedCandles": 0,
       "signal": "WAIT",
       "rawSignal": "WAIT",
+      "strictShadowSignal": "WAIT",
       "dataQuality": {
         "entryBlocked": false,
         "gateBars": 220,
@@ -271,8 +278,8 @@
         "ADX (14) = 29,2; vähintään 18; DI+ 25,4 / DI− 29,5; ehto ei täyty",
         "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 1.538,
-      "resistanceDistanceAtr": 4.213,
+      "supportDistanceAtr": 1.288,
+      "resistanceDistanceAtr": 4.463,
       "passed": 11,
       "total": 15,
       "failedGateCount": 4,
@@ -282,7 +289,7 @@
         "MACD-histogrammi positiivinen (nousupainotteinen)",
         "RSI 50–68 (ei ylikuumentunut)",
         "ADX vähintään 18 ja ostajien suunta vahvempi",
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+        "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
         "rsi": 43.09795018839218,
@@ -302,18 +309,19 @@
     },
     {
       "symbol": "BNBUSDT",
-      "price": 463.7,
-      "change24hPct": 0.958,
-      "spreadPct": 0.021563342318064203,
+      "price": 463.2,
+      "change24hPct": 0.674,
+      "spreadPct": 0.021591277124034525,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
       "lastClosedCandleAt": "2026-12-31T15:59:59.999Z",
-      "newClosedCandles": 2,
+      "newClosedCandles": 0,
       "signal": "WAIT",
       "rawSignal": "WAIT",
+      "strictShadowSignal": "WAIT",
       "dataQuality": {
         "entryBlocked": false,
         "gateBars": 220,
@@ -370,8 +378,8 @@
         "ADX (14) = 34,9; vähintään 18; DI+ 19,4 / DI− 23,8; ehto ei täyty",
         "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 2.632,
-      "resistanceDistanceAtr": 4.055,
+      "supportDistanceAtr": 2.497,
+      "resistanceDistanceAtr": 4.189,
       "passed": 11,
       "total": 15,
       "failedGateCount": 4,
@@ -381,7 +389,7 @@
         "MACD-histogrammi positiivinen (nousupainotteinen)",
         "RSI 50–68 (ei ylikuumentunut)",
         "ADX vähintään 18 ja ostajien suunta vahvempi",
-        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+        "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
         "rsi": 42.26688929478985,
@@ -401,18 +409,19 @@
     },
     {
       "symbol": "XRPUSDT",
-      "price": 0.742,
-      "change24hPct": -0.736,
-      "spreadPct": 0.01347799716961911,
+      "price": 0.7407,
+      "change24hPct": -1.069,
+      "spreadPct": 0.013499831252107863,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
       "lastClosedCandleAt": "2026-12-31T15:59:59.999Z",
-      "newClosedCandles": 2,
+      "newClosedCandles": 0,
       "signal": "WAIT",
       "rawSignal": "WAIT",
+      "strictShadowSignal": "WAIT",
       "dataQuality": {
         "entryBlocked": false,
         "gateBars": 220,
@@ -465,10 +474,10 @@
       ],
       "blockedBy": [
         "Hinta on liian kaukana EMA 21:stä: 0,01 USDT (1,92 ATR; sallittu enintään 1,60 ATR); ehto ei täyty",
-        "Tukea 0,33 ATR:n päässä; vaaditaan vähintään 0,50 ATR. Viitehinta 0,74; tuki 0,74; hintaero 0,00 USDT. Tavoite 2,5 ATR; arvioitu edestakainen kustannus ei saatavilla USDT/kolikko; tuotto/kulu-suhde ei saatavilla×; vaaditaan vähintään ei saatavilla×."
+        "Tukea 0,15 ATR:n päässä; vaaditaan vähintään 0,50 ATR. Viitehinta 0,74; tuki 0,74; hintaero 0,00 USDT. Tavoite 2,5 ATR; arvioitu edestakainen kustannus ei saatavilla USDT/kolikko; tuotto/kulu-suhde ei saatavilla×; vaaditaan vähintään ei saatavilla×."
       ],
-      "supportDistanceAtr": 0.334,
-      "resistanceDistanceAtr": 4.943,
+      "supportDistanceAtr": 0.153,
+      "resistanceDistanceAtr": 5.124,
       "passed": 13,
       "total": 15,
       "failedGateCount": 2,
@@ -496,18 +505,19 @@
     },
     {
       "symbol": "DOGEUSDT",
-      "price": 0.04639,
-      "change24hPct": 0.259,
-      "spreadPct": 0.021558693543177885,
+      "price": 0.04633,
+      "change24hPct": -0.065,
+      "spreadPct": 0.021581957483535388,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
       "lastClosedCandleAt": "2026-12-31T15:59:59.999Z",
-      "newClosedCandles": 2,
+      "newClosedCandles": 0,
       "signal": "WAIT",
       "rawSignal": "WAIT",
+      "strictShadowSignal": "WAIT",
       "dataQuality": {
         "entryBlocked": false,
         "gateBars": 220,
@@ -562,8 +572,8 @@
         "EMA 9 = 0,05 on EMA 21:n (0,05) yläpuolella",
         "Hinta on liian kaukana EMA 21:stä: 0,00 USDT (1,89 ATR; sallittu enintään 1,60 ATR); ehto ei täyty"
       ],
-      "supportDistanceAtr": 1.929,
-      "resistanceDistanceAtr": 3.819,
+      "supportDistanceAtr": 1.814,
+      "resistanceDistanceAtr": 3.934,
       "passed": 13,
       "total": 15,
       "failedGateCount": 2,
@@ -598,16 +608,6 @@
     ],
     "mostCommonBlockingConditions": [
       {
-        "name": "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa",
-        "count": 4,
-        "symbols": [
-          "BTCUSDT",
-          "ETHUSDT",
-          "SOLUSDT",
-          "BNBUSDT"
-        ]
-      },
-      {
         "name": "MACD-histogrammi positiivinen (nousupainotteinen)",
         "count": 4,
         "symbols": [
@@ -619,6 +619,16 @@
       },
       {
         "name": "RSI 50–68 (ei ylikuumentunut)",
+        "count": 4,
+        "symbols": [
+          "BTCUSDT",
+          "ETHUSDT",
+          "SOLUSDT",
+          "BNBUSDT"
+        ]
+      },
+      {
+        "name": "Suurempi aikaväli vahvistaa samaa suuntaa",
         "count": 4,
         "symbols": [
           "BTCUSDT",
@@ -683,6 +693,6 @@
     "Near-miss means WAIT with a directional trend bias and at most two failed checklist gates. It is analysis only and never relaxes a gate.",
     "A candle gap inside the trailing 220-bar window of any timeframe forces WAIT and blocks new entries for that symbol (fail closed); stop/target exits still run.",
     "Aggregate exposure is capped at 60% of equity (3 x 20%). Drawdown is reported but has no kill-switch: no drawdown limit exists in the current settings to derive one from.",
-    "No automatic parameter tuning; strategy changes require out-of-sample validation."
+    "Experiment profile experiment-either-confirmation: higher-timeframe confirmation from either 4h or 1d (strict required both); all other gates and risk limits unchanged. Chosen 2026-12-31 from backtests where every variant lost money; this collects forward data, it is not a profitability claim. strictShadowSignal records what the strict profile would have done."
   ]
 }
