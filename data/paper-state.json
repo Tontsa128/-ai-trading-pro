@@ -1791,9 +1791,36 @@
         "mean-reversion": 0,
         "loose-no-confirmation": 0
       }
+    },
+    {
+      "at": "2026-12-31T18:14:49.399Z",
+      "errors": 0,
+      "signals": {
+        "WAIT": 6
+      },
+      "nearMisses": 2,
+      "equity": 1000,
+      "realizedPnl": 0,
+      "closedTrades": 0,
+      "shadowEquity": {
+        "strict": 1000,
+        "either-confirmation": 1000,
+        "trend": 1000,
+        "rsi-dip": 1000,
+        "mean-reversion": 1000,
+        "loose-no-confirmation": 1000
+      },
+      "shadowClosedTrades": {
+        "strict": 0,
+        "either-confirmation": 0,
+        "trend": 0,
+        "rsi-dip": 0,
+        "mean-reversion": 0,
+        "loose-no-confirmation": 0
+      }
     }
   ],
-  "lastCycleAt": "2026-12-31T18:01:33.539Z",
+  "lastCycleAt": "2026-12-31T18:14:49.399Z",
   "lastCandleTimeBySymbol": {
     "BTCUSDT": 1798739999999,
     "ETHUSDT": 1798739999999,
@@ -1803,11 +1830,11 @@
     "DOGEUSDT": 1798739999999
   },
   "stats": {
-    "cycles": 174,
+    "cycles": 175,
     "signals": {
       "BUY": 0,
       "SELL": 39,
-      "WAIT": 1004
+      "WAIT": 1010
     },
     "errors": 1,
     "closedTrades": 0,
@@ -1836,11 +1863,11 @@
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 1,
+        "cycles": 2,
         "signals": {
           "BUY": 0,
           "SELL": 0,
-          "WAIT": 6
+          "WAIT": 12
         },
         "errors": 0,
         "closedTrades": 0,
@@ -1866,11 +1893,11 @@
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 1,
+        "cycles": 2,
         "signals": {
           "BUY": 0,
           "SELL": 0,
-          "WAIT": 6
+          "WAIT": 12
         },
         "errors": 0,
         "closedTrades": 0,
@@ -1896,11 +1923,11 @@
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 1,
+        "cycles": 2,
         "signals": {
           "BUY": 0,
           "SELL": 0,
-          "WAIT": 6
+          "WAIT": 12
         },
         "errors": 0,
         "closedTrades": 0,
@@ -1926,11 +1953,11 @@
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 1,
+        "cycles": 2,
         "signals": {
           "BUY": 0,
           "SELL": 0,
-          "WAIT": 6
+          "WAIT": 12
         },
         "errors": 0,
         "closedTrades": 0,
@@ -1956,11 +1983,11 @@
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 1,
+        "cycles": 2,
         "signals": {
-          "BUY": 0,
+          "BUY": 5,
           "SELL": 0,
-          "WAIT": 6
+          "WAIT": 7
         },
         "errors": 0,
         "closedTrades": 0,
@@ -1986,11 +2013,11 @@
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 1,
+        "cycles": 2,
         "signals": {
           "BUY": 0,
           "SELL": 0,
-          "WAIT": 6
+          "WAIT": 12
         },
         "errors": 0,
         "closedTrades": 0,
