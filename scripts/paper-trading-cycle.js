@@ -55,6 +55,21 @@ const INTERVAL_MS = { "1h": 3600000, "4h": 14400000, "1d": 86400000 };
 // window alone is a complete, contiguous analysis history.
 const CONTINUITY_GATE_BARS = 220;
 const INITIAL_CASH = 1000;
+// Experiment profile (user instruction 2026-12-31: loosen criteria to get
+// trades and facts, try alternatives). Chosen from
+// scripts/strategy-experiments.js backtests on 2026-08-28..2026-12-31
+// Binance history, 6 symbols: of the loosened variants this single
+// change (higher-timeframe confirmation from either 4h or 1d instead of
+// both) kept the profit factor closest to strict (0.64 vs 0.65) while
+// raising trades 42 -> 72. Honest caveat: every variant, strict
+// included, lost money in that window; loosening further only added
+// losing trades. This is a data-collection experiment in paper mode,
+// not a profitability claim. Risk limits below are unchanged, and the
+// strict profile is evaluated every cycle as a shadow signal so the
+// two can be compared on forward data.
+const STRATEGY_PROFILE = Object.freeze({
+  name: "experiment-either-confirmation", confirmation: "either"
+});
 // A 1h candle older than this means the feed is stale: record an error and
 // do not trade or advance the symbol's watermark.
 const MAX_CANDLE_AGE_MS = 2.25 * 60 * 60 * 1000;
@@ -272,10 +287,15 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         throw new Error("Latest closed 1h candle is stale or from the future");
       }
       const higher = [engine.analyzeSeries(four), engine.analyzeSeries(day)];
-      const signal = engine.evaluateSignal(main, higher, market, {
+      const signalOptions = {
         capital: state.cash, riskPct: RISK_PCT, maxExposurePct: MAX_EXPOSURE_PCT,
         feePct: FEE_PCT, slippagePct: SLIPPAGE_PCT
-      });
+      };
+      const signal = engine.evaluateSignal(main, higher, market,
+        { ...signalOptions, profile: STRATEGY_PROFILE });
+      // Shadow signal under the original strict profile, for forward
+      // comparison only; it never opens or closes a position.
+      const strictSignal = engine.evaluateSignal(main, higher, market, signalOptions);
       prices[symbol] = market.price;
       const dataQuality = dataQualityFor(engine,
         { "1h": one, "4h": four, "1d": day }, droppedCandles);
@@ -377,7 +397,9 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
         spreadPct: signal.spreadPct, timeframe: "1h", confirmations: ["4h", "1d"],
         lastClosedCandleAt: new Date(bar.closeTime).toISOString(),
         newClosedCandles: newBars.length, signal: effectiveSignal,
-        rawSignal: signal.direction, dataQuality,
+        rawSignal: signal.direction,
+        strictShadowSignal: gapBlocked ? "WAIT" : strictSignal.direction,
+        dataQuality,
         trendBias: signal.trendBias, higherBias: signal.higherBias,
         blockedBy: signal.blockingReasons,
         supportDistanceAtr: Number.isFinite(signal.supportDistanceAtr)
@@ -410,7 +432,8 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
   const drawdownPct = state.peakEquity > 0
     ? Math.max(0, (state.peakEquity - equity) / state.peakEquity * 100) : 0;
   const report = {
-    schema: 1, mode: "paper", cycleStartedAt: new Date(nowMs).toISOString(),
+    schema: 1, mode: "paper", strategyProfile: STRATEGY_PROFILE,
+    cycleStartedAt: new Date(nowMs).toISOString(),
     cycleHours: 2, source: "Binance public Spot API", symbols: rows, errors,
     nearMissSummary: summarizeNearMisses(rows),
     // Entries and exits in event order, as the README documents.
@@ -432,7 +455,7 @@ async function runCycle({ state: rawState, symbols = SYMBOLS, fetchSymbolData, n
       "Near-miss means WAIT with a directional trend bias and at most two failed checklist gates. It is analysis only and never relaxes a gate.",
       "A candle gap inside the trailing " + CONTINUITY_GATE_BARS + "-bar window of any timeframe forces WAIT and blocks new entries for that symbol (fail closed); stop/target exits still run.",
       "Aggregate exposure is capped at " + MAX_TOTAL_EXPOSURE_PCT + "% of equity (" + MAX_OPEN_POSITIONS + " x " + MAX_EXPOSURE_PCT + "%). Drawdown is reported but has no kill-switch: no drawdown limit exists in the current settings to derive one from.",
-      "No automatic parameter tuning; strategy changes require out-of-sample validation."
+      "Experiment profile experiment-either-confirmation: higher-timeframe confirmation from either 4h or 1d (strict required both); all other gates and risk limits unchanged. Chosen 2026-12-31 from backtests where every variant lost money; this collects forward data, it is not a profitability claim. strictShadowSignal records what the strict profile would have done."
     ]
   };
   state.cycles.push({
@@ -512,7 +535,9 @@ function writeFileAtomic(filePath, content) {
 function renderMarkdown(report, state) {
   const lines = [
     "# Paper-trading cycle — " + report.cycleStartedAt, "",
-    "**Mode:** paper only. No exchange orders are submitted.", "",
+    "**Mode:** paper only. No exchange orders are submitted.",
+    "**Strategy profile:** " + (report.strategyProfile ? report.strategyProfile.name : "strict") +
+      " (strict profile shadow-evaluated per symbol)", "",
     "## Portfolio", "",
     "- Virtual cash: " + state.cash.toFixed(2) + " USDT",
     "- Estimated equity: " + report.portfolio.equity.toFixed(2) + " USDT",
@@ -599,7 +624,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  SYMBOLS, FEE_PCT, SLIPPAGE_PCT, MAX_OPEN_POSITIONS, MAX_EXPOSURE_PCT,
+  SYMBOLS, STRATEGY_PROFILE, FEE_PCT, SLIPPAGE_PCT, MAX_OPEN_POSITIONS, MAX_EXPOSURE_PCT,
   MAX_TOTAL_EXPOSURE_PCT, HISTORY_LIMIT, CONTINUITY_GATE_BARS,
   blankState, normalizeState, equityOf, portfolioExposure, summarizeNearMisses,
   dataQualityFor, executeBuy, executeSell, runCycle, renderMarkdown
