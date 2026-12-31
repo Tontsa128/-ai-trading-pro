@@ -1764,26 +1764,240 @@
       "equity": 1000,
       "realizedPnl": 0,
       "closedTrades": 0
+    },
+    {
+      "at": "2026-12-31T18:01:33.539Z",
+      "errors": 0,
+      "signals": {
+        "WAIT": 6
+      },
+      "nearMisses": 2,
+      "equity": 1000,
+      "realizedPnl": 0,
+      "closedTrades": 0,
+      "shadowEquity": {
+        "strict": 1000,
+        "either-confirmation": 1000,
+        "trend": 1000,
+        "rsi-dip": 1000,
+        "mean-reversion": 1000,
+        "loose-no-confirmation": 1000
+      },
+      "shadowClosedTrades": {
+        "strict": 0,
+        "either-confirmation": 0,
+        "trend": 0,
+        "rsi-dip": 0,
+        "mean-reversion": 0,
+        "loose-no-confirmation": 0
+      }
     }
   ],
-  "lastCycleAt": "2026-12-31T16:21:03.404Z",
+  "lastCycleAt": "2026-12-31T18:01:33.539Z",
   "lastCandleTimeBySymbol": {
-    "BTCUSDT": 1798732799999,
-    "ETHUSDT": 1798732799999,
-    "SOLUSDT": 1798732799999,
-    "BNBUSDT": 1798732799999,
-    "XRPUSDT": 1798732799999,
-    "DOGEUSDT": 1798732799999
+    "BTCUSDT": 1798739999999,
+    "ETHUSDT": 1798739999999,
+    "SOLUSDT": 1798739999999,
+    "BNBUSDT": 1798739999999,
+    "XRPUSDT": 1798739999999,
+    "DOGEUSDT": 1798739999999
   },
   "stats": {
-    "cycles": 173,
+    "cycles": 174,
     "signals": {
       "BUY": 0,
       "SELL": 39,
-      "WAIT": 998
+      "WAIT": 1004
     },
-    "errors": 1
+    "errors": 1,
+    "closedTrades": 0,
+    "wins": 0,
+    "grossWin": 0,
+    "grossLoss": 0
   },
   "realizedPnlTotal": 0,
-  "peakEquity": 1000
+  "peakEquity": 1000,
+  "startedAt": null,
+  "shadowPortfolios": {
+    "strict": {
+      "cash": 1000,
+      "initialCash": 1000,
+      "positions": {},
+      "trades": [],
+      "lastCandleTimeBySymbol": {
+        "BTCUSDT": 1798739999999,
+        "ETHUSDT": 1798739999999,
+        "SOLUSDT": 1798739999999,
+        "BNBUSDT": 1798739999999,
+        "XRPUSDT": 1798739999999,
+        "DOGEUSDT": 1798739999999
+      },
+      "realizedPnlTotal": 0,
+      "peakEquity": 1000,
+      "startedAt": "2026-12-31T18:01:33.539Z",
+      "stats": {
+        "cycles": 1,
+        "signals": {
+          "BUY": 0,
+          "SELL": 0,
+          "WAIT": 6
+        },
+        "errors": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "grossWin": 0,
+        "grossLoss": 0
+      }
+    },
+    "either-confirmation": {
+      "cash": 1000,
+      "initialCash": 1000,
+      "positions": {},
+      "trades": [],
+      "lastCandleTimeBySymbol": {
+        "BTCUSDT": 1798739999999,
+        "ETHUSDT": 1798739999999,
+        "SOLUSDT": 1798739999999,
+        "BNBUSDT": 1798739999999,
+        "XRPUSDT": 1798739999999,
+        "DOGEUSDT": 1798739999999
+      },
+      "realizedPnlTotal": 0,
+      "peakEquity": 1000,
+      "startedAt": "2026-12-31T18:01:33.539Z",
+      "stats": {
+        "cycles": 1,
+        "signals": {
+          "BUY": 0,
+          "SELL": 0,
+          "WAIT": 6
+        },
+        "errors": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "grossWin": 0,
+        "grossLoss": 0
+      }
+    },
+    "trend": {
+      "cash": 1000,
+      "initialCash": 1000,
+      "positions": {},
+      "trades": [],
+      "lastCandleTimeBySymbol": {
+        "BTCUSDT": 1798739999999,
+        "ETHUSDT": 1798739999999,
+        "SOLUSDT": 1798739999999,
+        "BNBUSDT": 1798739999999,
+        "XRPUSDT": 1798739999999,
+        "DOGEUSDT": 1798739999999
+      },
+      "realizedPnlTotal": 0,
+      "peakEquity": 1000,
+      "startedAt": "2026-12-31T18:01:33.539Z",
+      "stats": {
+        "cycles": 1,
+        "signals": {
+          "BUY": 0,
+          "SELL": 0,
+          "WAIT": 6
+        },
+        "errors": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "grossWin": 0,
+        "grossLoss": 0
+      }
+    },
+    "rsi-dip": {
+      "cash": 1000,
+      "initialCash": 1000,
+      "positions": {},
+      "trades": [],
+      "lastCandleTimeBySymbol": {
+        "BTCUSDT": 1798739999999,
+        "ETHUSDT": 1798739999999,
+        "SOLUSDT": 1798739999999,
+        "BNBUSDT": 1798739999999,
+        "XRPUSDT": 1798739999999,
+        "DOGEUSDT": 1798739999999
+      },
+      "realizedPnlTotal": 0,
+      "peakEquity": 1000,
+      "startedAt": "2026-12-31T18:01:33.539Z",
+      "stats": {
+        "cycles": 1,
+        "signals": {
+          "BUY": 0,
+          "SELL": 0,
+          "WAIT": 6
+        },
+        "errors": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "grossWin": 0,
+        "grossLoss": 0
+      }
+    },
+    "mean-reversion": {
+      "cash": 1000,
+      "initialCash": 1000,
+      "positions": {},
+      "trades": [],
+      "lastCandleTimeBySymbol": {
+        "BTCUSDT": 1798739999999,
+        "ETHUSDT": 1798739999999,
+        "SOLUSDT": 1798739999999,
+        "BNBUSDT": 1798739999999,
+        "XRPUSDT": 1798739999999,
+        "DOGEUSDT": 1798739999999
+      },
+      "realizedPnlTotal": 0,
+      "peakEquity": 1000,
+      "startedAt": "2026-12-31T18:01:33.539Z",
+      "stats": {
+        "cycles": 1,
+        "signals": {
+          "BUY": 0,
+          "SELL": 0,
+          "WAIT": 6
+        },
+        "errors": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "grossWin": 0,
+        "grossLoss": 0
+      }
+    },
+    "loose-no-confirmation": {
+      "cash": 1000,
+      "initialCash": 1000,
+      "positions": {},
+      "trades": [],
+      "lastCandleTimeBySymbol": {
+        "BTCUSDT": 1798739999999,
+        "ETHUSDT": 1798739999999,
+        "SOLUSDT": 1798739999999,
+        "BNBUSDT": 1798739999999,
+        "XRPUSDT": 1798739999999,
+        "DOGEUSDT": 1798739999999
+      },
+      "realizedPnlTotal": 0,
+      "peakEquity": 1000,
+      "startedAt": "2026-12-31T18:01:33.539Z",
+      "stats": {
+        "cycles": 1,
+        "signals": {
+          "BUY": 0,
+          "SELL": 0,
+          "WAIT": 6
+        },
+        "errors": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "grossWin": 0,
+        "grossLoss": 0
+      }
+    }
+  }
 }
