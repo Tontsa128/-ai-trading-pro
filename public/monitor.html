@@ -21,6 +21,9 @@ a{color:#7db4ff}small{color:#8fb0d8}
 <div class="grid" id="portfolio"></div>
 <div class="card"><h2>Signaalit viimeisimmässä syklissä</h2><div id="signals">—</div></div>
 <div class="card"><h2>Uudet kaupat</h2><div id="trades">—</div></div>
+<div class="card"><h2>Varjosalkut — oletetut kaupat oppimiseen</h2>
+<p><small>Jokainen strategiaprofiili käy oletettuja kauppoja omalla virtuaalisella 1 000 USDT:n salkulla samoilla hinnoilla, kuluilla ja riskirajalla. Pääsalkun saldoon ei kosketa. Tarkoitus on oppia datasta, mikä toimii — voittoa ei luvata.</small></p>
+<div id="shadows">—</div></div>
 <p><small id="source"></small></p>
 <script>
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -41,6 +44,20 @@ fetch("/api/paper-status").then(function(r){return r.json()}).then(function(d){
   document.getElementById("trades").innerHTML=(d.newTrades&&d.newTrades.length)
     ? "<pre>"+esc(JSON.stringify(d.newTrades,null,2))+"</pre>"
     : "Ei uusia kauppoja viimeisimmässä syklissä.";
+  var sh=d.shadowPortfolios||[];
+  document.getElementById("shadows").innerHTML=sh.length
+    ? "<table><tr><th>Salkku</th><th>Saldo (USDT)</th><th>Tuotto %</th><th>Toteutunut P/L</th><th>Avoimet</th><th>Suljetut</th><th>Win %</th><th>Profit factor</th><th>Signaalit</th></tr>"+
+      sh.map(function(x){
+        var sig=(x.signals||[]).map(function(r){return esc(r.symbol.replace("USDT",""))+":"+esc(r.signal)}).join(" ");
+        return "<tr><td><strong>"+esc(x.name||x.id)+"</strong><br><small>"+esc(x.description||"")+"</small></td>"+
+        "<td>"+fmt(x.equity)+"</td><td>"+fmt(x.totalReturnPct)+"</td><td>"+fmt(x.realizedPnl)+"</td>"+
+        "<td>"+fmt(x.openPositions)+"</td><td>"+fmt(x.closedTrades)+"</td>"+
+        "<td>"+(x.winRatePct==null?"—":fmt(x.winRatePct))+"</td>"+
+        "<td>"+(x.profitFactor==null?"—":fmt(x.profitFactor))+"</td>"+
+        "<td><small>"+sig+"</small></td></tr>"}).join("")+"</table>"+
+      sh.filter(function(x){return x.newTrades&&x.newTrades.length}).map(function(x){
+        return "<p><small>Uudet varjokaupat ("+esc(x.id)+"): "+esc(JSON.stringify(x.newTrades))+"</small></p>"}).join("")
+    : "Varjosalkkuja ei vielä raportissa (käynnistyvät seuraavassa syklissä).";
   document.getElementById("source").textContent="Lähde: "+(d.source||"");
 }).catch(function(e){
   document.getElementById("status").innerHTML="Haku epäonnistui: "+esc(e.message);
