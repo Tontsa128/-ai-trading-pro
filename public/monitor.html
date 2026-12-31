@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paperikauppiaan seuranta — AI Trading Pro</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0b1526;color:#dce9fa;margin:0;padding:20px}
+h1{font-size:22px} .card{background:#101d30;border:1px solid #22385c;border-radius:12px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.num{font-size:24px;font-weight:700}.lbl{color:#8fb0d8;font-size:13px}
+.warn{border-color:#8a6d1f;background:#2a2110}.ok{border-color:#1f6d4a}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #22385c;text-align:left}
+a{color:#7db4ff}small{color:#8fb0d8}
+</style>
+</head>
+<body>
+<h1>Paperikauppiaan seuranta</h1>
+<p><small>Vain paperikauppaa simulaatiossa — ei oikeaa rahaa, ei oikeita toimeksiantoja. <a href="/">← Takaisin etusivulle</a></small></p>
+<div id="status" class="card">Ladataan tilaa…</div>
+<div class="grid" id="portfolio"></div>
+<div class="card"><h2>Signaalit viimeisimmässä syklissä</h2><div id="signals">—</div></div>
+<div class="card"><h2>Uudet kaupat</h2><div id="trades">—</div></div>
+<p><small id="source"></small></p>
+<script>
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmt(n){return n==null?"—":Number(n).toLocaleString("fi-FI",{maximumFractionDigits:2})}
+fetch("/api/paper-status").then(function(r){return r.json()}).then(function(d){
+  var st=document.getElementById("status");
+  if(d.error){st.className="card warn";st.innerHTML="<strong>Tilaa ei saatu haettua.</strong><br>"+esc(d.detail||d.error);return}
+  st.className="card "+(d.running?"ok":"warn");
+  st.innerHTML="<strong>"+(d.running?"Paperikauppias pyörii":"Paperikauppias on pysähdyksissä")+"</strong><br>"+
+    "Viimeisin sykli: "+esc(d.cycleStartedAt||"—")+(d.cycleAgeHours!=null?" ("+fmt(d.cycleAgeHours)+" h sitten)":"")+
+    (d.stoppedReason?"<br>"+esc(d.stoppedReason):"");
+  var p=d.portfolio||{};
+  document.getElementById("portfolio").innerHTML=
+    [["Saldo (USDT)",p.equity],["Käteinen",p.cash],["Toteutunut P/L",p.realizedPnl],["Avoimet positiot",p.openPositions]]
+    .map(function(x){return '<div class="card"><div class="lbl">'+x[0]+'</div><div class="num">'+fmt(x[1])+"</div></div>"}).join("");
+  document.getElementById("signals").innerHTML="<table><tr><th>Symboli</th><th>Hinta</th><th>Signaali</th><th>Toimi</th><th>Syy</th></tr>"+
+    (d.signals||[]).map(function(s){return "<tr><td>"+esc(s.symbol)+"</td><td>"+fmt(s.price)+"</td><td>"+esc(s.signal)+"</td><td>"+esc(s.action)+"</td><td>"+esc(s.reason||"")+"</td></tr>"}).join("")+"</table>";
+  document.getElementById("trades").innerHTML=(d.newTrades&&d.newTrades.length)
+    ? "<pre>"+esc(JSON.stringify(d.newTrades,null,2))+"</pre>"
+    : "Ei uusia kauppoja viimeisimmässä syklissä.";
+  document.getElementById("source").textContent="Lähde: "+(d.source||"");
+}).catch(function(e){
+  document.getElementById("status").innerHTML="Haku epäonnistui: "+esc(e.message);
+});
+</script>
+</body>
+</html>
