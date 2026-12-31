@@ -1,50 +1,100 @@
 {
   "schema": 1,
   "mode": "paper",
-  "cycleStartedAt": "2026-12-06T13:39:43.331Z",
+  "cycleStartedAt": "2026-12-31T13:32:22.688Z",
   "cycleHours": 2,
   "source": "Binance public Spot API",
   "symbols": [
     {
       "symbol": "BTCUSDT",
-      "price": 45945.23,
-      "change24hPct": 9.426,
-      "spreadPct": 0.00002176194026420795,
+      "price": 50885.72,
+      "change24hPct": 4.612,
+      "spreadPct": 0.000019651876831935217,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
-      "newClosedCandles": 10,
+      "lastClosedCandleAt": "2026-12-31T12:59:59.999Z",
+      "newClosedCandles": 499,
       "signal": "WAIT",
-      "trendBias": "neutral",
+      "rawSignal": "WAIT",
+      "dataQuality": {
+        "entryBlocked": false,
+        "gateBars": 220,
+        "timeframes": {
+          "1h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "4h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "1d": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          }
+        }
+      },
+      "trendBias": "bull",
       "higherBias": [
-        "bear",
+        "neutral",
         "bear"
       ],
       "blockedBy": [
-        "Hinta EMA 200:n yläpuolella",
-        "EMA 50 EMA 200:n yläpuolella",
-        "Hinta on liian kaukana EMA 21:stä: 2114.74 hinnan yksikköä (2.07 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
-        "Vastuksen etäisyys -1066.59 hinnan yksikköä (-1.05 ATR); vaatimus ≥ 509.64 (0.50 ATR)",
-        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+        "MACD-histogrammi −17,97; vaaditaan > 0 (noususuunnan ehto); ehto ei täyty",
+        "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 5.554,
-      "resistanceDistanceAtr": -1.046,
-      "passed": 9,
-      "total": 14,
+      "supportDistanceAtr": 6.066,
+      "resistanceDistanceAtr": 1.819,
+      "passed": 13,
+      "total": 15,
+      "failedGateCount": 2,
+      "nearMiss": true,
+      "nearMissDirection": "BUY",
+      "blockingCheckNames": [
+        "MACD-histogrammi positiivinen (nousupainotteinen)",
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+      ],
       "indicators": {
-        "rsi": 65.55288386089096,
-        "adx": 24.487597614564415,
-        "atr": 1019.280435909863,
-        "atrPct": 2.1922649521444795,
-        "ema9": 44760.767092378155,
-        "ema21": 44379.6615917852,
-        "ema50": 45904.384038524506,
-        "ema200": 53046.38455260863,
-        "macdHist": 425.7129164171311,
-        "volumeRatio": 3.091617160804351
+        "rsi": 64.79933653869617,
+        "adx": 45.56948309060608,
+        "atr": 443.06520944725673,
+        "atrPct": 0.868626721823057,
+        "ema9": 50930.53954031126,
+        "ema21": 50399.72740783923,
+        "ema50": 49642.72095567327,
+        "ema200": 48694.61039132655,
+        "macdHist": -17.972645565274433,
+        "volumeRatio": 0.5118989384546847
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -52,44 +102,94 @@
     },
     {
       "symbol": "ETHUSDT",
-      "price": 1414.81,
-      "change24hPct": 10.205,
-      "spreadPct": 0.0007068111859931868,
+      "price": 1636.73,
+      "change24hPct": 3.883,
+      "spreadPct": 0.0006110769926451327,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
-      "newClosedCandles": 10,
+      "lastClosedCandleAt": "2026-12-31T12:59:59.999Z",
+      "newClosedCandles": 499,
       "signal": "WAIT",
-      "trendBias": "neutral",
+      "rawSignal": "WAIT",
+      "dataQuality": {
+        "entryBlocked": false,
+        "gateBars": 220,
+        "timeframes": {
+          "1h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "4h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "1d": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          }
+        }
+      },
+      "trendBias": "bull",
       "higherBias": [
-        "bear",
-        "bear"
+        "neutral",
+        "neutral"
       ],
       "blockedBy": [
-        "Hinta EMA 200:n yläpuolella",
-        "EMA 50 EMA 200:n yläpuolella",
-        "Hinta on liian kaukana EMA 21:stä: 48.33 hinnan yksikköä (1.61 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
-        "Vastuksen etäisyys -11.15 hinnan yksikköä (-0.37 ATR); vaatimus ≥ 14.97 (0.50 ATR)",
-        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+        "MACD-histogrammi −0,76; vaaditaan > 0 (noususuunnan ehto); ehto ei täyty",
+        "4 h: Ei vahvistusta, 1 d: Ei vahvistusta; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 6.415,
-      "resistanceDistanceAtr": -0.372,
-      "passed": 9,
-      "total": 14,
+      "supportDistanceAtr": 5.916,
+      "resistanceDistanceAtr": 1.575,
+      "passed": 13,
+      "total": 15,
+      "failedGateCount": 2,
+      "nearMiss": true,
+      "nearMissDirection": "BUY",
+      "blockingCheckNames": [
+        "MACD-histogrammi positiivinen (nousupainotteinen)",
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+      ],
       "indicators": {
-        "rsi": 62.58008098327708,
-        "adx": 25.332331550244596,
-        "atr": 29.936626959986853,
-        "atrPct": 2.0858127127668946,
-        "ema9": 1402.5836235908519,
-        "ema21": 1386.9242470487218,
-        "ema50": 1417.6113500819768,
-        "ema200": 1554.067846550953,
-        "macdHist": 11.649666351655494,
-        "volumeRatio": 1.9646959321320245
+        "rsi": 64.99396037078972,
+        "adx": 43.24049125751151,
+        "atr": 14.706624548577427,
+        "atrPct": 0.8969641710525389,
+        "ema9": 1636.7522992422353,
+        "ema21": 1620.5103793099659,
+        "ema50": 1595.5454126465038,
+        "ema200": 1562.9188539019733,
+        "macdHist": -0.7568286013014465,
+        "volumeRatio": 0.5394859255601073
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -97,44 +197,98 @@
     },
     {
       "symbol": "SOLUSDT",
-      "price": 60.38,
-      "change24hPct": 11.484,
-      "spreadPct": 0.01656314699793808,
+      "price": 62.55,
+      "change24hPct": 3.8,
+      "spreadPct": 0.015988488288429147,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
-      "newClosedCandles": 10,
+      "lastClosedCandleAt": "2026-12-31T12:59:59.999Z",
+      "newClosedCandles": 499,
       "signal": "WAIT",
-      "trendBias": "neutral",
+      "rawSignal": "WAIT",
+      "dataQuality": {
+        "entryBlocked": false,
+        "gateBars": 220,
+        "timeframes": {
+          "1h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "4h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "1d": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          }
+        }
+      },
+      "trendBias": "bull",
       "higherBias": [
-        "bear",
+        "neutral",
         "bear"
       ],
       "blockedBy": [
-        "Hinta EMA 200:n yläpuolella",
-        "EMA 50 EMA 200:n yläpuolella",
-        "Hinta on liian kaukana EMA 21:stä: 2.72 hinnan yksikköä (2.20 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
-        "Vastuksen etäisyys -1.14 hinnan yksikköä (-0.92 ATR); vaatimus ≥ 0.62 (0.50 ATR)",
-        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+        "RSI (14) = 70,0; vaadittu alue 50–68; ehto ei täyty",
+        "Hinta on liian kaukana EMA 21:stä: 1,70 USDT (2,60 ATR; sallittu enintään 1,60 ATR); ehto ei täyty",
+        "Viitehinta 62,55; vastus 62,11; etäisyys −0,44 USDT (−0,67 ATR); vaatimus ≥ 0,33 (0,50 ATR). Tavoite 2,5 ATR; arvioitu edestakainen kustannus ei saatavilla USDT/kolikko; tuotto/kulu-suhde ei saatavilla×; vaaditaan vähintään ei saatavilla×.",
+        "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 6.838,
-      "resistanceDistanceAtr": -0.923,
-      "passed": 9,
-      "total": 14,
+      "supportDistanceAtr": 6.237,
+      "resistanceDistanceAtr": -0.673,
+      "passed": 11,
+      "total": 15,
+      "failedGateCount": 4,
+      "nearMiss": false,
+      "nearMissDirection": null,
+      "blockingCheckNames": [
+        "RSI 50–68 (ei ylikuumentunut)",
+        "Hinta ei ole liian kaukana EMA 21:stä",
+        "Ostolle tilaa vastukseen vähintään 0,5 ATR",
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+      ],
       "indicators": {
-        "rsi": 66.69976446550828,
-        "adx": 24.67020866008326,
-        "atr": 1.2357531652373943,
-        "atrPct": 2.0103353916339586,
-        "ema9": 59.62234250252516,
-        "ema21": 58.753953606740275,
-        "ema50": 59.77186252349457,
-        "ema200": 65.85687307978071,
-        "macdHist": 0.4536327770454948,
-        "volumeRatio": 2.245124427728094
+        "rsi": 69.9611319610816,
+        "adx": 30.078287947379295,
+        "atr": 0.6541451443337432,
+        "atrPct": 1.046632230933989,
+        "ema9": 61.26472471768239,
+        "ema21": 60.80115579193409,
+        "ema50": 60.3084351562832,
+        "ema200": 59.789186275024164,
+        "macdHist": 0.10027426352583446,
+        "volumeRatio": 3.4782938296756805
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -142,44 +296,92 @@
     },
     {
       "symbol": "BNBUSDT",
-      "price": 449.89,
-      "change24hPct": 8.543,
-      "spreadPct": 0.002223136178204574,
+      "price": 473.3,
+      "change24hPct": 2.847,
+      "spreadPct": 0.021130480718441147,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
-      "newClosedCandles": 10,
+      "lastClosedCandleAt": "2026-12-31T12:59:59.999Z",
+      "newClosedCandles": 499,
       "signal": "WAIT",
-      "trendBias": "neutral",
+      "rawSignal": "WAIT",
+      "dataQuality": {
+        "entryBlocked": false,
+        "gateBars": 220,
+        "timeframes": {
+          "1h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "4h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "1d": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          }
+        }
+      },
+      "trendBias": "bull",
       "higherBias": [
-        "bear",
+        "neutral",
         "bear"
       ],
       "blockedBy": [
-        "Hinta EMA 200:n yläpuolella",
-        "EMA 50 EMA 200:n yläpuolella",
-        "Hinta on liian kaukana EMA 21:stä: 17.92 hinnan yksikköä (2.10 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
-        "Vastuksen etäisyys -9.20 hinnan yksikköä (-1.08 ATR); vaatimus ≥ 4.27 (0.50 ATR)",
-        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+        "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 6.197,
-      "resistanceDistanceAtr": -1.076,
-      "passed": 9,
-      "total": 14,
+      "supportDistanceAtr": 5.694,
+      "resistanceDistanceAtr": 1.614,
+      "passed": 14,
+      "total": 15,
+      "failedGateCount": 1,
+      "nearMiss": true,
+      "nearMissDirection": "BUY",
+      "blockingCheckNames": [
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+      ],
       "indicators": {
-        "rsi": 65.79824608040909,
-        "adx": 22.049233479008365,
-        "atr": 8.546603564070427,
-        "atrPct": 1.8704813893176981,
-        "ema9": 443.13767176562544,
-        "ema21": 438.9954226781637,
-        "ema50": 451.2136594890106,
-        "ema200": 506.5389545266613,
-        "macdHist": 3.5332367914537817,
-        "volumeRatio": 4.644407185405772
+        "rsi": 65.10423635276229,
+        "adx": 39.09404373284479,
+        "atr": 3.40682366422466,
+        "atrPct": 0.7173770613233649,
+        "ema9": 473.89788385517477,
+        "ema21": 470.23283839255004,
+        "ema50": 465.7144752296315,
+        "ema200": 460.7439384177812,
+        "macdHist": 0.0888640013206543,
+        "volumeRatio": 0.5850132818671469
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -187,44 +389,98 @@
     },
     {
       "symbol": "XRPUSDT",
-      "price": 0.7654,
-      "change24hPct": 6.825,
-      "spreadPct": 0.013064210595073355,
+      "price": 0.7584,
+      "change24hPct": 0.477,
+      "spreadPct": 0.013186523373111226,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
-      "newClosedCandles": 10,
+      "lastClosedCandleAt": "2026-12-31T12:59:59.999Z",
+      "newClosedCandles": 499,
       "signal": "WAIT",
+      "rawSignal": "WAIT",
+      "dataQuality": {
+        "entryBlocked": false,
+        "gateBars": 220,
+        "timeframes": {
+          "1h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "4h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "1d": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          }
+        }
+      },
       "trendBias": "neutral",
       "higherBias": [
         "bear",
         "bear"
       ],
       "blockedBy": [
+        "Sulkuhinta 0,76 on EMA 200:n (0,77) alapuolella",
+        "EMA 50 = 0,76 on EMA 200:n (0,77) alapuolella",
+        "MACD-histogrammi −0,00; vaaditaan > 0 (noususuunnan ehto); ehto ei täyty",
+        "4 h: LASKU, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
+      ],
+      "supportDistanceAtr": 2.862,
+      "resistanceDistanceAtr": 2.907,
+      "passed": 11,
+      "total": 15,
+      "failedGateCount": 4,
+      "nearMiss": false,
+      "nearMissDirection": null,
+      "blockingCheckNames": [
         "Hinta EMA 200:n yläpuolella",
         "EMA 50 EMA 200:n yläpuolella",
-        "Hinta on liian kaukana EMA 21:stä: 0.03 hinnan yksikköä (2.03 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
-        "Vastuksen etäisyys -0.01 hinnan yksikköä (-0.82 ATR); vaatimus ≥ 0.01 (0.50 ATR)",
-        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+        "MACD-histogrammi positiivinen (nousupainotteinen)",
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
       ],
-      "supportDistanceAtr": 5.134,
-      "resistanceDistanceAtr": -0.822,
-      "passed": 9,
-      "total": 14,
       "indicators": {
-        "rsi": 64.68640637577113,
-        "adx": 19.94127744099396,
-        "atr": 0.014959641538269352,
-        "atrPct": 1.9267956643829667,
-        "ema9": 0.7510834686787968,
-        "ema21": 0.7459616932181301,
-        "ema50": 0.762976750096969,
-        "ema200": 0.8528313518262892,
-        "macdHist": 0.004384680688319971,
-        "volumeRatio": 3.8122892342615606
+        "rsi": 53.02931600208,
+        "adx": 26.22599697065692,
+        "atr": 0.006569822610011035,
+        "atrPct": 0.8626342712724573,
+        "ema9": 0.7613816309359143,
+        "ema21": 0.7599158755216687,
+        "ema50": 0.7597648927404373,
+        "ema200": 0.7728358040808208,
+        "macdHist": -0.0005348091863814999,
+        "volumeRatio": 1.3494131455173202
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -232,44 +488,94 @@
     },
     {
       "symbol": "DOGEUSDT",
-      "price": 0.04779,
-      "change24hPct": 11.088,
-      "spreadPct": 0.020927069163955474,
+      "price": 0.04804,
+      "change24hPct": 2.54,
+      "spreadPct": 0.020818153429782705,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2026-12-06T12:59:59.999Z",
-      "newClosedCandles": 10,
+      "lastClosedCandleAt": "2026-12-31T12:59:59.999Z",
+      "newClosedCandles": 499,
       "signal": "WAIT",
+      "rawSignal": "WAIT",
+      "dataQuality": {
+        "entryBlocked": false,
+        "gateBars": 220,
+        "timeframes": {
+          "1h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "4h": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          },
+          "1d": {
+            "candles": 499,
+            "gateCandles": 220,
+            "continuityOk": true,
+            "gaps": [],
+            "gapsOutsideGateWindow": 0,
+            "droppedCandles": {
+              "unfinished": 1,
+              "invalid": 0,
+              "duplicate": 0,
+              "total": 1
+            }
+          }
+        }
+      },
       "trendBias": "neutral",
       "higherBias": [
         "bear",
         "bear"
       ],
       "blockedBy": [
-        "Hinta EMA 200:n yläpuolella",
-        "EMA 50 EMA 200:n yläpuolella",
-        "Hinta on liian kaukana EMA 21:stä: 0.00 hinnan yksikköä (2.72 ATR; sallittu enintään 1.60 ATR); ehto ei täyty",
-        "Vastuksen etäisyys -0.00 hinnan yksikköä (-1.71 ATR); vaatimus ≥ 0.00 (0.50 ATR)",
-        "Moniaikavälivahvistus: 1 h EPÄSELVÄ, 4 h LASKU, 1 d LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU"
+        "EMA 50 = 0,05 on EMA 200:n (0,05) alapuolella",
+        "4 h: LASKU, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 6.959,
-      "resistanceDistanceAtr": -1.709,
-      "passed": 9,
-      "total": 14,
+      "supportDistanceAtr": 5.81,
+      "resistanceDistanceAtr": 0.764,
+      "passed": 13,
+      "total": 15,
+      "failedGateCount": 2,
+      "nearMiss": false,
+      "nearMissDirection": null,
+      "blockingCheckNames": [
+        "EMA 50 EMA 200:n yläpuolella",
+        "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa"
+      ],
       "indicators": {
-        "rsi": 67.93341539231173,
-        "adx": 25.34814857643177,
-        "atr": 0.001053239816006055,
-        "atrPct": 2.1543052076213027,
-        "ema9": 0.046630560023237434,
-        "ema21": 0.04602221844472999,
-        "ema50": 0.04759428867052492,
-        "ema200": 0.05318773574586896,
-        "macdHist": 0.0005595978257078478,
-        "volumeRatio": 2.969418251107313
+        "rsi": 63.93160370966535,
+        "adx": 31.909015598728868,
+        "atr": 0.0004578533811670088,
+        "atrPct": 0.9518781313243426,
+        "ema9": 0.04794243142467053,
+        "ema21": 0.04756338764477238,
+        "ema50": 0.04721617693275159,
+        "ema200": 0.0478220990839986,
+        "macdHist": 0.00002062772562400701,
+        "volumeRatio": 0.600023592051999
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -277,19 +583,96 @@
     }
   ],
   "errors": [],
+  "nearMissSummary": {
+    "nearMissCount": 3,
+    "nearMissSymbols": [
+      "BTCUSDT",
+      "ETHUSDT",
+      "BNBUSDT"
+    ],
+    "mostCommonBlockingConditions": [
+      {
+        "name": "Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa",
+        "count": 6,
+        "symbols": [
+          "BTCUSDT",
+          "ETHUSDT",
+          "SOLUSDT",
+          "BNBUSDT",
+          "XRPUSDT",
+          "DOGEUSDT"
+        ]
+      },
+      {
+        "name": "MACD-histogrammi positiivinen (nousupainotteinen)",
+        "count": 3,
+        "symbols": [
+          "BTCUSDT",
+          "ETHUSDT",
+          "XRPUSDT"
+        ]
+      },
+      {
+        "name": "EMA 50 EMA 200:n yläpuolella",
+        "count": 2,
+        "symbols": [
+          "XRPUSDT",
+          "DOGEUSDT"
+        ]
+      },
+      {
+        "name": "Hinta ei ole liian kaukana EMA 21:stä",
+        "count": 1,
+        "symbols": [
+          "SOLUSDT"
+        ]
+      },
+      {
+        "name": "Hinta EMA 200:n yläpuolella",
+        "count": 1,
+        "symbols": [
+          "XRPUSDT"
+        ]
+      },
+      {
+        "name": "Ostolle tilaa vastukseen vähintään 0,5 ATR",
+        "count": 1,
+        "symbols": [
+          "SOLUSDT"
+        ]
+      },
+      {
+        "name": "RSI 50–68 (ei ylikuumentunut)",
+        "count": 1,
+        "symbols": [
+          "SOLUSDT"
+        ]
+      }
+    ]
+  },
   "newTrades": [],
+  "closedTrades": [],
   "portfolio": {
     "initialCash": 1000,
     "cash": 1000,
     "equity": 1000,
     "realizedPnl": 0,
+    "drawdownPct": 0,
+    "peakEquity": 1000,
+    "totalExposureValue": 0,
+    "totalExposurePct": 0,
+    "maxTotalExposurePct": 60,
+    "maxExposurePerPositionPct": 20,
     "openPositions": 0,
     "positions": {}
   },
   "notes": [
     "Simulated paper trades only; no real exchange orders.",
     "One decision per two-hour scheduled run, using 1h candles and 4h/1d confirmations.",
-    "Stops and targets are checked against every newly closed hourly candle since the previous successful cycle; if stop and target touch in the same candle, stop is assumed first. Intracandle fills remain approximate.",
+    "Stops and targets are checked against every newly closed hourly candle since the previous successful cycle, except the candle that contains the entry fill (its high/low partly predates the entry); if stop and target touch in the same candle, stop is assumed first. Intracandle fills remain approximate.",
+    "Near-miss means WAIT with a directional trend bias and at most two failed checklist gates. It is analysis only and never relaxes a gate.",
+    "A candle gap inside the trailing 220-bar window of any timeframe forces WAIT and blocks new entries for that symbol (fail closed); stop/target exits still run.",
+    "Aggregate exposure is capped at 60% of equity (3 x 20%). Drawdown is reported but has no kill-switch: no drawdown limit exists in the current settings to derive one from.",
     "No automatic parameter tuning; strategy changes require out-of-sample validation."
   ]
 }
