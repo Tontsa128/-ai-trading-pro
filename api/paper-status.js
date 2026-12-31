@@ -29,6 +29,31 @@ function summarize(report, now) {
       openPositions: portfolio.openPositions ?? null
     },
     newTrades: Array.isArray(report.newTrades) ? report.newTrades : [],
+    strategyProfile: report.strategyProfile || null,
+    // Shadow portfolios: assumed trades on separate virtual ledgers,
+    // for learning which profile works. Never the main paper cash.
+    shadowPortfolios: (Array.isArray(report.shadowPortfolios)
+      ? report.shadowPortfolios : []).map((x) => ({
+      id: x.id || null,
+      name: x.name || null,
+      description: x.description || null,
+      startedAt: x.startedAt || null,
+      initialCash: x.initialCash ?? null,
+      cash: x.cash ?? null,
+      equity: x.equity ?? null,
+      totalReturnPct: x.totalReturnPct ?? null,
+      realizedPnl: x.realizedPnl ?? null,
+      unrealizedPnl: x.unrealizedPnl ?? null,
+      drawdownPct: x.drawdownPct ?? null,
+      openPositions: x.openPositions ?? null,
+      closedTrades: x.closedTrades ?? null,
+      wins: x.wins ?? null,
+      losses: x.losses ?? null,
+      winRatePct: x.winRatePct ?? null,
+      profitFactor: x.profitFactor ?? null,
+      signals: Array.isArray(x.signals) ? x.signals : [],
+      newTrades: Array.isArray(x.newTrades) ? x.newTrades : []
+    })),
     signals: (Array.isArray(report.symbols) ? report.symbols : []).map((s) => ({
       symbol: s.symbol,
       price: s.price ?? null,
