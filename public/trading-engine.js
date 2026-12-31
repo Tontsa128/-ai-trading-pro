@@ -6,6 +6,40 @@
   var MIN_VOLUME_RATIO = 0.5;
   var MIN_LEVEL_CLEARANCE_ATR = 0.5;
   var COST_DEFAULTS = { feePct: 0.10, slippagePct: 0.05, riskPct: 0.50, maxExposurePct: 25, minRewardCostMultiple: 1.5 };
+  // Strategy profile: the entry gates as data, so experiment variants can
+  // be backtested and run in the paper trader without forking the engine.
+  // The default profile is the original strict strategy, unchanged; every
+  // caller that passes no profile gets exactly the old behaviour. A
+  // profile can only move the listed gates; data-quality, spread,
+  // volatility, overextension and level-clearance gates always apply.
+  // confirmation: "both" (4h and 1d), "either", "first" (4h), "second"
+  // (1d) or "none".
+  var DEFAULT_STRATEGY_PROFILE = Object.freeze({
+    name: "strict", rsiLongMin: 50, rsiLongMax: 68, rsiShortMin: 32, rsiShortMax: 50,
+    requireMacd: true, adxMin: 18, requireDi: true, confirmation: "both",
+    stopAtr: 1.5, targetAtr: 2.5
+  });
+  function normalizeProfile(raw) {
+    var p = Object.assign({}, DEFAULT_STRATEGY_PROFILE, raw && typeof raw === "object" ? raw : {});
+    function num(v, fallback, min, max) {
+      var n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+    }
+    p.name = typeof p.name === "string" && p.name ? p.name : "strict";
+    p.rsiLongMin = num(p.rsiLongMin, 50, 0, 100);
+    p.rsiLongMax = Math.max(p.rsiLongMin, num(p.rsiLongMax, 68, 0, 100));
+    p.rsiShortMin = num(p.rsiShortMin, 32, 0, 100);
+    p.rsiShortMax = Math.max(p.rsiShortMin, num(p.rsiShortMax, 50, 0, 100));
+    p.requireMacd = p.requireMacd !== false;
+    p.adxMin = num(p.adxMin, 18, 0, 100);
+    p.requireDi = p.requireDi !== false;
+    p.confirmation = ["both", "either", "first", "second", "none"].indexOf(p.confirmation) >= 0
+      ? p.confirmation : "both";
+    p.stopAtr = num(p.stopAtr, 1.5, 0.1, 10);
+    p.targetAtr = num(p.targetAtr, 2.5, 0.1, 20);
+    return p;
+  }
+  function rsiRangeText(min, max) { return min + "–" + max; }
 
   function number(v) { return Number.isFinite(Number(v)) ? Number(v) : NaN; }
   // Percent option with fallback only for missing/non-finite values.
@@ -189,7 +223,7 @@
       breakevenWinRatePct: netLossPct / (netWinPct + netLossPct) * 100 };
   }
   function costRewardDetail(x) {
-    return "Tavoite 2,5 ATR; arvioitu edestakainen kustannus " + fixedFi(x.roundTripCostPerUnit, 2) + " USDT/kolikko; tuotto/kulu-suhde " + fixedFi(x.rewardCostRatio, 2) + "×; vaaditaan vähintään " + fixedFi(x.minRewardCostMultiple, 2) + "×.";
+    return "Tavoite " + fixedFi(Number.isFinite(x.targetAtr) ? x.targetAtr : 2.5, 1) + " ATR; arvioitu edestakainen kustannus " + fixedFi(x.roundTripCostPerUnit, 2) + " USDT/kolikko; tuotto/kulu-suhde " + fixedFi(x.rewardCostRatio, 2) + "×; vaaditaan vähintään " + fixedFi(x.minRewardCostMultiple, 2) + "×.";
   }
   function describeCheck(x, b, main, higher, checks, side, supportRoom, resistanceRoom, spreadPct, priceAgeMs, referencePrice) {
     if (x.name.indexOf("MACD-histogrammi") === 0) {
@@ -201,7 +235,7 @@
       var ratio = Number.isFinite(b.volumeRatio) ? fixedFi(b.volumeRatio, 2) + "×" : "ei saatavilla";
       return "Volyymi " + ratio + " (" + (x.ok ? "vaatimus ≥ 0,50× täyttyy" : "vaatimus ≥ 0,50× ei täyty") + ")";
     }
-    if (x.name.indexOf("Kaksi suurempaa aikaväliä") === 0) {
+    if (x.name.indexOf("Kaksi suurempaa aikaväliä") === 0 || x.name.indexOf("Suurempi aikaväli vahvistaa") === 0 || x.name.indexOf("Suurempien aikavälien vahvistus") === 0) {
       var labels = Array.isArray(x.higherLabels) && x.higherLabels.length === higher.length ? x.higherLabels :
         (higher.length >= 3 ? ["1 h", "4 h", "1 d"] : ["4 h", "1 d"]);
       var firstRequired = higher.length >= 3 ? 1 : 0;
@@ -210,7 +244,11 @@
         return labels[index] + ": " + trendLabelFi(item && item.checks ? item.checks.bias : "neutral");
       }).join(", ");
       var requiredBias = side === "SELL" ? "bear" : "bull";
-      var requiredText = requiredLabels.join(" ja ");
+      var requiredText = x.confirmation === "either" ? requiredLabels.join(" tai ")
+        : x.confirmation === "first" ? requiredLabels[0]
+        : x.confirmation === "second" ? requiredLabels[requiredLabels.length - 1]
+        : x.confirmation === "none" ? "ei vaadita"
+        : requiredLabels.join(" ja ");
       return higherSummary + "; vahvistus vaatii " + requiredText + ": " + trendLabelFi(requiredBias) +
         (x.ok ? "" : ". Vahvistus puuttuu: vaaditaan " + requiredText + " " + (side === "SELL" ? "laskua" : "nousua") + ".");
     }
@@ -251,12 +289,14 @@
       return "EMA 9 = " + fixedFi(b.ema9, 2) + " on EMA 21:n (" + fixedFi(b.ema21, 2) + ") " + ema9Relation;
     }
     if (x.name.indexOf("RSI ") === 0) {
-      var rsiRange = x.name.indexOf("50–68") >= 0 ? "50–68" : "32–50";
+      var rsiMatch = x.name.match(/(\d+)–(\d+)/);
+      var rsiRange = rsiMatch ? rsiMatch[1] + "–" + rsiMatch[2] : "50–68";
       return "RSI (14) = " + fixedFi(b.rsi, 1) + "; vaadittu alue " + rsiRange + "; " + (x.ok ? "ehto täyttyy" : "ehto ei täyty");
     }
     if (x.name.indexOf("ADX ") === 0) {
       var diText = "DI+ " + fixedFi(b.pdi, 1) + " / DI− " + fixedFi(b.mdi, 1);
-      return "ADX (14) = " + fixedFi(b.adx, 1) + "; vähintään 18; " + diText + "; " + (x.ok ? "ehto täyttyy" : "ehto ei täyty");
+      var adxMatch = x.name.match(/vähintään (\d+)/);
+      return "ADX (14) = " + fixedFi(b.adx, 1) + "; vähintään " + (adxMatch ? adxMatch[1] : "18") + "; " + diText + "; " + (x.ok ? "ehto täyttyy" : "ehto ei täyty");
     }
     if (x.name.indexOf("Osto/myyntihajonta") === 0) {
       return "Hajonta " + fixedFi(spreadPct, 4) + " %; raja enintään 0,15 %; " + (x.ok ? "ehto täyttyy" : "ehto ei täyty");
@@ -266,54 +306,76 @@
     }
     return x.name;
   }
-  function explainCandle(b) {
-    var bull=[{name:"Hinta EMA 200:n yläpuolella",ok:b.close>b.ema200},{name:"EMA 50 EMA 200:n yläpuolella",ok:b.ema50>b.ema200},{name:"EMA 9 EMA 21:n yläpuolella",ok:b.ema9>b.ema21},{name:"MACD-histogrammi positiivinen (nousupainotteinen)",ok:b.macdHist>0},{name:"RSI 50–68 (ei ylikuumentunut)",ok:b.rsi>=50&&b.rsi<=68},{name:"ADX vähintään 18 ja ostajien suunta vahvempi",ok:b.adx>=18&&b.pdi>b.mdi},{name:"Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo",ok:Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO}];
-    var bear=[{name:"Hinta EMA 200:n alapuolella",ok:b.close<b.ema200},{name:"EMA 50 EMA 200:n alapuolella",ok:b.ema50<b.ema200},{name:"EMA 9 EMA 21:n alapuolella",ok:b.ema9<b.ema21},{name:"MACD-histogrammi negatiivinen (laskupainotteinen)",ok:b.macdHist<0},{name:"RSI 32–50 (ei ylikuumentunut)",ok:b.rsi>=32&&b.rsi<=50},{name:"ADX vähintään 18 ja myyjien suunta vahvempi",ok:b.adx>=18&&b.mdi>b.pdi},{name:"Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo",ok:Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO}];
+  function explainCandle(b, rawProfile) {
+    var prof = normalizeProfile(rawProfile);
+    var bull=[{name:"Hinta EMA 200:n yläpuolella",ok:b.close>b.ema200},{name:"EMA 50 EMA 200:n yläpuolella",ok:b.ema50>b.ema200},{name:"EMA 9 EMA 21:n yläpuolella",ok:b.ema9>b.ema21}];
+    if (prof.requireMacd) bull.push({name:"MACD-histogrammi positiivinen (nousupainotteinen)",ok:b.macdHist>0});
+    bull.push({name:"RSI " + rsiRangeText(prof.rsiLongMin, prof.rsiLongMax) + " (ei ylikuumentunut)",ok:b.rsi>=prof.rsiLongMin&&b.rsi<=prof.rsiLongMax});
+    bull.push({name:"ADX vähintään " + prof.adxMin + (prof.requireDi ? " ja ostajien suunta vahvempi" : ""),ok:b.adx>=prof.adxMin&&(!prof.requireDi||b.pdi>b.mdi)});
+    bull.push({name:"Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo",ok:Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO});
+    var bear=[{name:"Hinta EMA 200:n alapuolella",ok:b.close<b.ema200},{name:"EMA 50 EMA 200:n alapuolella",ok:b.ema50<b.ema200},{name:"EMA 9 EMA 21:n alapuolella",ok:b.ema9<b.ema21}];
+    if (prof.requireMacd) bear.push({name:"MACD-histogrammi negatiivinen (laskupainotteinen)",ok:b.macdHist<0});
+    bear.push({name:"RSI " + rsiRangeText(prof.rsiShortMin, prof.rsiShortMax) + " (ei ylikuumentunut)",ok:b.rsi>=prof.rsiShortMin&&b.rsi<=prof.rsiShortMax});
+    bear.push({name:"ADX vähintään " + prof.adxMin + (prof.requireDi ? " ja myyjien suunta vahvempi" : ""),ok:b.adx>=prof.adxMin&&(!prof.requireDi||b.mdi>b.pdi)});
+    bear.push({name:"Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo",ok:Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO});
     var bullN=bull.filter(function(x){return x.ok;}).length,bearN=bear.filter(function(x){return x.ok;}).length,bias="neutral";
     if(b.close>b.ema200&&b.ema50>b.ema200&&b.ema9>b.ema21)bias="bull";
     if(b.close<b.ema200&&b.ema50<b.ema200&&b.ema9<b.ema21)bias="bear";
     return {bull:bull,bear:bear,bullN:bullN,bearN:bearN,bias:bias};
   }
-  function analyzeSeriesAt(series,index,lightweight) {
+  function analyzeSeriesAt(series,index,lightweight,rawProfile) {
+    var prof = normalizeProfile(rawProfile);
     if(!Array.isArray(series)||index<219||index>=series.length)throw new Error("Tarvitaan vähintään 220 sulkeutunutta kynttilää EMA 200 -suodattimeen.");
     var b=series[index],bias=b.close>b.ema200&&b.ema50>b.ema200&&b.ema9>b.ema21?"bull":b.close<b.ema200&&b.ema50<b.ema200&&b.ema9<b.ema21?"bear":"neutral";
-    var checks=lightweight?{bias:bias}:explainCandle(b);
-    var longCore=b.close>b.ema200&&b.ema50>b.ema200&&b.ema9>b.ema21&&b.macdHist>0&&b.rsi>=50&&b.rsi<=68&&b.adx>=18&&b.pdi>b.mdi&&Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO;
-    var shortCore=b.close<b.ema200&&b.ema50<b.ema200&&b.ema9<b.ema21&&b.macdHist<0&&b.rsi>=32&&b.rsi<=50&&b.adx>=18&&b.mdi>b.pdi&&Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO;
+    var checks=lightweight?{bias:bias}:explainCandle(b,prof);
+    var longCore=b.close>b.ema200&&b.ema50>b.ema200&&b.ema9>b.ema21&&(!prof.requireMacd||b.macdHist>0)&&b.rsi>=prof.rsiLongMin&&b.rsi<=prof.rsiLongMax&&b.adx>=prof.adxMin&&(!prof.requireDi||b.pdi>b.mdi)&&Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO;
+    var shortCore=b.close<b.ema200&&b.ema50<b.ema200&&b.ema9<b.ema21&&(!prof.requireMacd||b.macdHist<0)&&b.rsi>=prof.rsiShortMin&&b.rsi<=prof.rsiShortMax&&b.adx>=prof.adxMin&&(!prof.requireDi||b.mdi>b.pdi)&&Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO;
     var validEmaDistance=Number.isFinite(b.close)&&Number.isFinite(b.ema21)&&Number.isFinite(b.atr)&&b.atr>0;var overextended=!validEmaDistance||Math.abs(b.close-b.ema21)>1.6*b.atr,highVolatility=!Number.isFinite(b.atrPct)||b.atrPct>3;
     var prior=series.slice(Math.max(0,index-30),index);
     return {bar:b,checks:checks,longCore:longCore,shortCore:shortCore,overextended:overextended,highVolatility:highVolatility,support:Math.min.apply(null,prior.map(function(x){return x.low;})),resistance:Math.max.apply(null,prior.map(function(x){return x.high;})),high:{length:index+1}};
   }
-  function analyzeSeries(series) {
+  function analyzeSeries(series,rawProfile) {
     if(!Array.isArray(series)||series.length<220)throw new Error("Tarvitaan vähintään 220 sulkeutunutta kynttilää EMA 200 -suodattimeen.");
     var enriched=series[0]&&Object.prototype.hasOwnProperty.call(series[0],"ema200")?series:enrich(series);
-    return analyzeSeriesAt(enriched,enriched.length-1);
+    return analyzeSeriesAt(enriched,enriched.length-1,false,rawProfile);
   }
   function evaluateSignal(main,higher,market,options) {
     // Missing confirmation/market data must fail closed (WAIT), not throw.
     higher=Array.isArray(higher)?higher:[]; market=market||{};
     var opts=Object.assign({},COST_DEFAULTS,options||{}),b=main.bar;
-    var checks=main.checks&&main.checks.bull?main.checks:explainCandle(b);
+    var prof=normalizeProfile(opts.profile);
+    var checks=explainCandle(b,prof);
     var spreadPct=market.bid>0&&market.ask>=market.bid?(market.ask-market.bid)/((market.ask+market.bid)/2)*100:Infinity;
     var rawPriceAgeMs=opts.historical?0:Date.now()-Number(market.closeTime||0);var priceAgeMs=rawPriceAgeMs<0&&rawPriceAgeMs>=-5000?0:rawPriceAgeMs;
     var common=[{name:"Riittävästi historiadataa",ok:main.high.length>=220},{name:opts.historical?"Historiallinen kynttilä sulkeutunut":"Markkinahinta tuore (alle 30 s)",ok:opts.historical===true||(Number.isFinite(priceAgeMs)&&priceAgeMs>=0&&priceAgeMs<=30000)},{name:"Osto/myyntihajonta enintään 0,15 %",ok:spreadPct<=0.15},{name:"Ei poikkeuksellisen suuri ATR-volatiliteetti",ok:!main.highVolatility},{name:"Markkinahinta kelvollinen",ok:Number.isFinite(market.price)&&market.price>0&&Number.isFinite(b.atr)&&b.atr>0&&Math.abs(market.price-b.close)<=3*b.atr},{name:"Hinta ei ole liian kaukana EMA 21:stä",ok:!main.overextended}];
     var hasThreeHigher=higher.length>=3;
     var confirmationHigher=hasThreeHigher?[higher[1],higher[2]]:higher;
-    var upConfirmed=confirmationHigher.length>=2&&confirmationHigher.every(function(x){return x&&x.checks&&x.checks.bias==="bull";}),downConfirmed=confirmationHigher.length>=2&&confirmationHigher.every(function(x){return x&&x.checks&&x.checks.bias==="bear";});
+    function biasIs(x,want){return !!(x&&x.checks&&x.checks.bias===want);}
+    function confirmedFor(want){
+      if(prof.confirmation==="none")return true;
+      if(confirmationHigher.length<2)return false;
+      if(prof.confirmation==="either")return confirmationHigher.some(function(x){return biasIs(x,want);});
+      if(prof.confirmation==="first")return biasIs(confirmationHigher[0],want);
+      if(prof.confirmation==="second")return biasIs(confirmationHigher[confirmationHigher.length-1],want);
+      return confirmationHigher.every(function(x){return biasIs(x,want);});
+    }
+    var upConfirmed=confirmedFor("bull"),downConfirmed=confirmedFor("bear");
     var referencePrice=Number.isFinite(market.price)&&market.price>0?market.price:b.close;
     var supportRoom=main.support>0&&Number.isFinite(b.atr)?(referencePrice-main.support)/b.atr:NaN,resistanceRoom=main.resistance>0&&Number.isFinite(b.atr)?(main.resistance-referencePrice)/b.atr:NaN;
     var spreadFriction=estimatePerSideFriction(opts.feePct,opts.slippagePct,spreadPct);
-    var targetDistance=Number.isFinite(b.atr)&&b.atr>0?2.5*b.atr:NaN;
+    var targetDistance=Number.isFinite(b.atr)&&b.atr>0?prof.targetAtr*b.atr:NaN;
     var roundTripCostPerUnit=Number.isFinite(targetDistance)&&Number.isFinite(spreadFriction)?(referencePrice+(referencePrice+targetDistance))*spreadFriction:Infinity;
     var rewardCostRatio=roundTripCostPerUnit>0&&Number.isFinite(roundTripCostPerUnit)?targetDistance/roundTripCostPerUnit:roundTripCostPerUnit===0?Infinity:0;
     var minRewardCostMultiple=Math.max(1,number(opts.minRewardCostMultiple)||1.5);
     var costRewardOk=Number.isFinite(targetDistance)&&targetDistance>=roundTripCostPerUnit*minRewardCostMultiple;
     var longSpace=Number.isFinite(resistanceRoom)&&resistanceRoom>=MIN_LEVEL_CLEARANCE_ATR&&costRewardOk,shortSpace=Number.isFinite(supportRoom)&&supportRoom>=MIN_LEVEL_CLEARANCE_ATR&&costRewardOk;
-    var long=main.longCore&&upConfirmed&&common.every(function(x){return x.ok;})&&longSpace,short=main.shortCore&&downConfirmed&&common.every(function(x){return x.ok;})&&shortSpace;
+    var longCoreProf=b.close>b.ema200&&b.ema50>b.ema200&&b.ema9>b.ema21&&(!prof.requireMacd||b.macdHist>0)&&b.rsi>=prof.rsiLongMin&&b.rsi<=prof.rsiLongMax&&b.adx>=prof.adxMin&&(!prof.requireDi||b.pdi>b.mdi)&&Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO;
+    var shortCoreProf=b.close<b.ema200&&b.ema50<b.ema200&&b.ema9<b.ema21&&(!prof.requireMacd||b.macdHist<0)&&b.rsi>=prof.rsiShortMin&&b.rsi<=prof.rsiShortMax&&b.adx>=prof.adxMin&&(!prof.requireDi||b.mdi>b.pdi)&&Number.isFinite(b.volumeRatio)&&b.volumeRatio>=MIN_VOLUME_RATIO;
+    var long=longCoreProf&&upConfirmed&&common.every(function(x){return x.ok;})&&longSpace,short=shortCoreProf&&downConfirmed&&common.every(function(x){return x.ok;})&&shortSpace;
     var direction=long?"BUY":short?"SELL":"WAIT",side=direction==="BUY"?"BUY":direction==="SELL"?"SELL":checks.bias==="bear"?"SELL":checks.bias==="bull"?"BUY":checks.bearN>checks.bullN?"SELL":"BUY";
     var directional=(side==="BUY"?checks.bull:checks.bear).map(function(x){return {name:x.name,ok:x.ok,group:"Trendi",direction:side,detail:describeCheck(x,b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)};});
     var dataChecks=common.slice(0,5).map(function(x){return {name:x.name,ok:x.ok,group:"Data OK",direction:side,detail:describeCheck(x,b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)};});
-    var timingChecks=[{name:"Hinta ei ole liian kaukana EMA 21:stä",ok:!main.overextended,group:"Ajoitus",direction:side,detail:describeCheck({name:"Hinta ei ole liian kaukana EMA 21:stä",ok:!main.overextended},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)},{name:side==="BUY"?"Ostolle tilaa vastukseen vähintään 0,5 ATR":"Myynnille tilaa tukeen vähintään 0,5 ATR",ok:side==="BUY"?longSpace:shortSpace,group:"Ajoitus",direction:side,detail:describeCheck({name:side==="BUY"?"Ostolle tilaa vastukseen":"Myynnille tilaa tukeen",ok:side==="BUY"?longSpace:shortSpace,roundTripCostPerUnit:roundTripCostPerUnit,rewardCostRatio:rewardCostRatio,minRewardCostMultiple:minRewardCostMultiple},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)},{name:"Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa",ok:side==="BUY"?upConfirmed:downConfirmed,group:"Ajoitus",direction:side,detail:describeCheck({name:"Kaksi suurempaa aikaväliä",ok:side==="BUY"?upConfirmed:downConfirmed,higherLabels:opts.higherLabels},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)}];
+    var timingChecks=[{name:"Hinta ei ole liian kaukana EMA 21:stä",ok:!main.overextended,group:"Ajoitus",direction:side,detail:describeCheck({name:"Hinta ei ole liian kaukana EMA 21:stä",ok:!main.overextended},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)},{name:side==="BUY"?"Ostolle tilaa vastukseen vähintään 0,5 ATR":"Myynnille tilaa tukeen vähintään 0,5 ATR",ok:side==="BUY"?longSpace:shortSpace,group:"Ajoitus",direction:side,detail:describeCheck({name:side==="BUY"?"Ostolle tilaa vastukseen":"Myynnille tilaa tukeen",ok:side==="BUY"?longSpace:shortSpace,roundTripCostPerUnit:roundTripCostPerUnit,rewardCostRatio:rewardCostRatio,minRewardCostMultiple:minRewardCostMultiple,targetAtr:prof.targetAtr},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)},{name:prof.confirmation==="both"?"Kaksi suurempaa aikaväliä vahvistaa samaa suuntaa":prof.confirmation==="none"?"Suurempien aikavälien vahvistus":"Suurempi aikaväli vahvistaa samaa suuntaa",ok:side==="BUY"?upConfirmed:downConfirmed,group:"Ajoitus",direction:side,detail:describeCheck({name:"Kaksi suurempaa aikaväliä",ok:side==="BUY"?upConfirmed:downConfirmed,higherLabels:opts.higherLabels,confirmation:prof.confirmation},b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice)}];
     var checklist=dataChecks.concat(directional,timingChecks),passes=checklist.filter(function(x){return x.ok;}).length;
     // Near-miss is an analysis-only label (same definition as the forward
     // evaluator and historical diagnostics): WAIT, a directional trend bias
@@ -321,8 +383,8 @@
     var failedGateCount=checklist.length-passes,nearMiss=direction==="WAIT"&&failedGateCount<=2&&checks.bias!=="neutral",nearMissDirection=nearMiss?(checks.bias==="bull"?"BUY":"SELL"):null,blockingCheckNames=checklist.filter(function(x){return !x.ok;}).map(function(x){return x.name;});
     var capital=Math.max(0,number(opts.capital)||0),riskPct=pctOption(opts.riskPct,0.5,0,1),exposurePct=pctOption(opts.maxExposurePct,25,0,100);
     var riskCash=capital*riskPct/100,entry=Number(market.price),stop=null,target=null,qty=0,notional=0,estLoss=0,estGain=0;
-    if(direction!=="WAIT"&&Number.isFinite(entry)&&entry>0&&Number.isFinite(b.atr)&&b.atr>0){var stopDistance=1.5*b.atr,targetDistance=2.5*b.atr;stop=direction==="BUY"?entry-stopDistance:entry+stopDistance;target=direction==="BUY"?entry+targetDistance:entry-targetDistance;if(direction==="BUY"){var costPerUnit=stopDistance+(entry+stop)*spreadFriction;qty=capital>0?Math.min(riskCash/costPerUnit,capital*(exposurePct/100)/(entry*(1+spreadFriction))):0;notional=qty*entry;estLoss=qty*costPerUnit;estGain=qty*(targetDistance-(entry+target)*spreadFriction);}}
-    return {direction:direction,entry:entry,stop:stop,target:target,qty:qty,notional:notional,riskCash:riskCash,estimatedLoss:estLoss,estimatedGain:estGain,spreadPct:spreadPct,priceAgeMs:priceAgeMs,checklist:checklist,passed:passes,total:checklist.length,failedGateCount:failedGateCount,nearMiss:nearMiss,nearMissDirection:nearMissDirection,blockingCheckNames:blockingCheckNames,checks:checks,higher:higher,higherLabels:opts.higherLabels|| (higher.length>=3?["1 h","4 h","1 d"]:["4 h","1 d"]),roundTripCostPerUnit:roundTripCostPerUnit,rewardCostRatio:rewardCostRatio,costRewardOk:costRewardOk,trendBias:checks.bias,higherBias:higher.map(function(x){return x&&x.checks?x.checks.bias:"neutral";}),blockingReasons:checklist.filter(function(x){return !x.ok;}).map(function(x){return describeCheck(x,b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice);}),supportDistanceAtr:supportRoom,resistanceDistanceAtr:resistanceRoom,reason:direction==="BUY"?"Nousuehdot täyttyivät kaikilla suodattimilla. Spot-osto, ei automaattista toimeksiantoa.":direction==="SELL"?"Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.":"ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",params:opts,main:main};
+    if(direction!=="WAIT"&&Number.isFinite(entry)&&entry>0&&Number.isFinite(b.atr)&&b.atr>0){var stopDistance=prof.stopAtr*b.atr,targetDistance=prof.targetAtr*b.atr;stop=direction==="BUY"?entry-stopDistance:entry+stopDistance;target=direction==="BUY"?entry+targetDistance:entry-targetDistance;if(direction==="BUY"){var costPerUnit=stopDistance+(entry+stop)*spreadFriction;qty=capital>0?Math.min(riskCash/costPerUnit,capital*(exposurePct/100)/(entry*(1+spreadFriction))):0;notional=qty*entry;estLoss=qty*costPerUnit;estGain=qty*(targetDistance-(entry+target)*spreadFriction);}}
+    return {direction:direction,entry:entry,stop:stop,target:target,qty:qty,notional:notional,riskCash:riskCash,estimatedLoss:estLoss,estimatedGain:estGain,spreadPct:spreadPct,priceAgeMs:priceAgeMs,checklist:checklist,passed:passes,total:checklist.length,failedGateCount:failedGateCount,nearMiss:nearMiss,nearMissDirection:nearMissDirection,blockingCheckNames:blockingCheckNames,checks:checks,higher:higher,higherLabels:opts.higherLabels|| (higher.length>=3?["1 h","4 h","1 d"]:["4 h","1 d"]),roundTripCostPerUnit:roundTripCostPerUnit,rewardCostRatio:rewardCostRatio,costRewardOk:costRewardOk,trendBias:checks.bias,higherBias:higher.map(function(x){return x&&x.checks?x.checks.bias:"neutral";}),blockingReasons:checklist.filter(function(x){return !x.ok;}).map(function(x){return describeCheck(x,b,main,higher,checks,side,supportRoom,resistanceRoom,spreadPct,priceAgeMs,referencePrice);}),supportDistanceAtr:supportRoom,resistanceDistanceAtr:resistanceRoom,reason:direction==="BUY"?"Nousuehdot täyttyivät kaikilla suodattimilla. Spot-osto, ei automaattista toimeksiantoa.":direction==="SELL"?"Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta.":"ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",params:opts,profile:prof,main:main};
   }
   function fastReaction(series) {
     function idle(note) {
@@ -410,16 +472,16 @@
     for(var i=startIndex;i<endIndex;i++){
       if(i<=inPositionUntil)continue;
       var b=bars[i],main;
-      try{main=analyzeSeriesAt(bars,i,true);}catch(_){continue;}
+      try{main=analyzeSeriesAt(bars,i,true,opts.profile);}catch(_){continue;}
       // This backtest opens long-only spot positions, so no BUY core means no entry is possible.
       if(!main.longCore)continue;
-      main.checks=explainCandle(b);
+      main.checks=explainCandle(b,opts.profile);
       var higher=[];
       for(var h=0;h<higherBars.length;h++){
         var hIndex=lastIndexAtOrBefore(higherBars[h],b.closeTime);
         if(hIndex<219){higher=[];break;}
         if(hIndex!==higherIndexes[h]){
-          try{higherCache[h]=analyzeSeriesAt(higherBars[h],hIndex,true);higherIndexes[h]=hIndex;}
+          try{higherCache[h]=analyzeSeriesAt(higherBars[h],hIndex,true,opts.profile);higherIndexes[h]=hIndex;}
           catch(_){higherCache[h]=null;higherIndexes[h]=hIndex;}
         }
         if(!higherCache[h]){higher=[];break;}
@@ -433,7 +495,7 @@
       // The decision was made at the previous close: a gap beyond 1 ATR
       // (or through the planned stop) invalidates its risk geometry.
       if(Math.abs(entry-b.close)>atr)continue;
-      var stop=entry-1.5*atr,target=entry+2.5*atr;
+      var profBt=normalizeProfile(opts.profile),stop=entry-profBt.stopAtr*atr,target=entry+profBt.targetAtr*atr;
       if(!(stop>0))continue;
       var riskPerUnit=(entry-stop)+(entry+stop)*friction,qty=Math.min((equity*riskPct)/riskPerUnit,(equity*exposurePct)/(entry*(1+friction)));
       if(!(qty>0))continue;
@@ -447,7 +509,7 @@
     var wins=trades.filter(function(t){return t.win;}),losses=trades.filter(function(t){return !t.win;}),grossWins=wins.reduce(function(a,t){return a+t.pnl;},0),grossLoss=Math.abs(losses.reduce(function(a,t){return a+t.pnl;},0));
     return {trades:trades,count:trades.length,wins:wins.length,winRate:trades.length?wins.length/trades.length*100:0,startIndex:startIndex,startCapital:startCapital,endEquity:equity,netPnl:equity-startCapital,netPct:(equity/startCapital-1)*100,maxDrawdownPct:maxDd,profitFactor:grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:0),assumedSpreadPct:assumedSpreadPct,costMultiplier:costMultiplier,effectiveFeePct:effectiveFeePct,effectiveSlippagePct:effectiveSlippagePct,timeExitBars:timeExitBars,endIndex:endIndex,roundTripCostPct:estimateRoundTripFriction(effectiveFeePct,effectiveSlippagePct,assumedSpreadPct)*100,note:"Suljettujen kynttilöiden long-only spot-koe. Indikaattorit lasketaan historiasta kerran ja päätökset käsitellään aikajärjestyksessä; korkeammat aikavälit rajataan aina päätöshetkeen. Sama kulufunktio veloittaa osto- ja myyntipuolen. Historiallinen tulos ei ennusta tulevaa."};
   }
-  root.TradingEngine={parseKlines:parseKlines,parseKlinesWithDiagnostics:parseKlinesWithDiagnostics,checkCandleContinuity:checkCandleContinuity,breakevenMath:breakevenMath,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,defaults:Object.freeze(Object.assign({},COST_DEFAULTS))};
+  root.TradingEngine={parseKlines:parseKlines,parseKlinesWithDiagnostics:parseKlinesWithDiagnostics,checkCandleContinuity:checkCandleContinuity,breakevenMath:breakevenMath,enrich:enrich,analyzeSeries:analyzeSeries,analyzeSeriesAt:analyzeSeriesAt,explainCandle:explainCandle,evaluateSignal:evaluateSignal,makeSignal:evaluateSignal,fastReaction:fastReaction,resolveLongExit:resolveLongExit,estimatePerSideFriction:estimatePerSideFriction,estimateRoundTripFriction:estimateRoundTripFriction,backtest:backtest,normalizeProfile:normalizeProfile,defaultStrategyProfile:DEFAULT_STRATEGY_PROFILE,defaults:Object.freeze(Object.assign({},COST_DEFAULTS))};
 })(typeof window !== "undefined" ? window : globalThis);
 
 /* Rahasampo mobile chart fallback */
