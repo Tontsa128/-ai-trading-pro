@@ -5,21 +5,21 @@
     "name": "experiment-either-confirmation",
     "confirmation": "either"
   },
-  "cycleStartedAt": "2027-01-01T10:14:34.444Z",
+  "cycleStartedAt": "2027-01-01T12:14:42.846Z",
   "cycleHours": 2,
   "source": "Binance public Spot API",
   "symbols": [
     {
       "symbol": "BTCUSDT",
-      "price": 49545.33,
-      "change24hPct": -2.818,
-      "spreadPct": 0.000020183037942317704,
+      "price": 49481.48,
+      "change24hPct": -3.023,
+      "spreadPct": 0.00002020958348965399,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2027-01-01T09:59:59.999Z",
+      "lastClosedCandleAt": "2027-01-01T11:59:59.999Z",
       "newClosedCandles": 2,
       "signal": "WAIT",
       "rawSignal": "WAIT",
@@ -75,13 +75,13 @@
         "bear"
       ],
       "blockedBy": [
-        "EMA 9 = 49 383,43 on EMA 21:n (49 522,14) alapuolella",
-        "RSI (14) = 48,7; vaadittu alue 50–68; ehto ei täyty",
-        "Volyymi 0,48× (vaatimus ≥ 0,50× ei täyty)",
+        "EMA 9 = 49 432,06 on EMA 21:n (49 522,14) alapuolella",
+        "RSI (14) = 47,7; vaadittu alue 50–68; ehto ei täyty",
+        "ADX (14) = 17,9; vähintään 18; DI+ 22,9 / DI− 19,5; ehto ei täyty",
         "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 2.181,
-      "resistanceDistanceAtr": 6.27,
+      "supportDistanceAtr": 2.096,
+      "resistanceDistanceAtr": 6.878,
       "passed": 11,
       "total": 15,
       "failedGateCount": 4,
@@ -90,20 +90,20 @@
       "blockingCheckNames": [
         "EMA 9 EMA 21:n yläpuolella",
         "RSI 50–68 (ei ylikuumentunut)",
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo",
+        "ADX vähintään 18 ja ostajien suunta vahvempi",
         "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
-        "rsi": 48.74119653232848,
-        "adx": 19.781367647504226,
-        "atr": 307.8113611372135,
-        "atrPct": 0.6217294735091283,
-        "ema9": 49383.42692650841,
-        "ema21": 49522.14490138104,
-        "ema50": 49518.38883376811,
-        "ema200": 48834.79527095384,
-        "macdHist": 8.837774707903634,
-        "volumeRatio": 0.4817453167485568
+        "rsi": 47.739343139242656,
+        "adx": 17.90762955887315,
+        "atr": 289.85602057239356,
+        "atrPct": 0.5859448537430224,
+        "ema9": 49432.056432965386,
+        "ema21": 49522.13826560417,
+        "ema50": 49518.7950524523,
+        "ema200": 48850.35680309307,
+        "macdHist": 30.445043630710984,
+        "volumeRatio": 0.5148999309188105
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -111,15 +111,15 @@
     },
     {
       "symbol": "ETHUSDT",
-      "price": 1615.81,
-      "change24hPct": -1.27,
-      "spreadPct": 0.0006188827310051525,
+      "price": 1615.78,
+      "change24hPct": -1.414,
+      "spreadPct": 0.0006188980520178183,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2027-01-01T09:59:59.999Z",
+      "lastClosedCandleAt": "2027-01-01T11:59:59.999Z",
       "newClosedCandles": 2,
       "signal": "WAIT",
       "rawSignal": "WAIT",
@@ -169,37 +169,35 @@
           }
         }
       },
-      "trendBias": "neutral",
+      "trendBias": "bull",
       "higherBias": [
         "neutral",
         "neutral"
       ],
       "blockedBy": [
-        "EMA 9 = 1 600,80 on EMA 21:n (1 601,78) alapuolella",
         "4 h: Ei vahvistusta, 1 d: Ei vahvistusta; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 3.22,
-      "resistanceDistanceAtr": 3.383,
-      "passed": 13,
+      "supportDistanceAtr": 3.344,
+      "resistanceDistanceAtr": 3.519,
+      "passed": 14,
       "total": 15,
-      "failedGateCount": 2,
-      "nearMiss": false,
-      "nearMissDirection": null,
+      "failedGateCount": 1,
+      "nearMiss": true,
+      "nearMissDirection": "BUY",
       "blockingCheckNames": [
-        "EMA 9 EMA 21:n yläpuolella",
         "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
-        "rsi": 55.87684834449165,
-        "adx": 20.198281560011914,
-        "atr": 11.923440122373137,
-        "atrPct": 0.7396445595591413,
-        "ema9": 1600.799375504057,
-        "ema21": 1601.7826303483562,
-        "ema50": 1597.4793802908302,
-        "ema200": 1569.6723080461045,
-        "macdHist": 1.059288192756831,
-        "volumeRatio": 0.7396807003196599
+        "rsi": 55.82418910232607,
+        "adx": 22.336077461060107,
+        "atr": 11.471333574903355,
+        "atrPct": 0.7107393788663788,
+        "ema9": 1606.4620003225966,
+        "ema21": 1604.373248221782,
+        "ema50": 1598.964095390681,
+        "ema200": 1570.6468402439823,
+        "macdHist": 2.3634741668886408,
+        "volumeRatio": 0.8554527758683941
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -207,15 +205,15 @@
     },
     {
       "symbol": "SOLUSDT",
-      "price": 60.71,
-      "change24hPct": -0.099,
-      "spreadPct": 0.016473107651755227,
+      "price": 60.83,
+      "change24hPct": -1.089,
+      "spreadPct": 0.01643790581080811,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2027-01-01T09:59:59.999Z",
+      "lastClosedCandleAt": "2027-01-01T11:59:59.999Z",
       "newClosedCandles": 2,
       "signal": "WAIT",
       "rawSignal": "WAIT",
@@ -271,11 +269,11 @@
         "bear"
       ],
       "blockedBy": [
-        "ADX (14) = 13,4; vähintään 18; DI+ 28,7 / DI− 21,3; ehto ei täyty",
+        "ADX (14) = 14,3; vähintään 18; DI+ 28,1 / DI− 18,8; ehto ei täyty",
         "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 3.213,
-      "resistanceDistanceAtr": 4.567,
+      "supportDistanceAtr": 3.513,
+      "resistanceDistanceAtr": 4.421,
       "passed": 13,
       "total": 15,
       "failedGateCount": 2,
@@ -286,16 +284,16 @@
         "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
-        "rsi": 56.15190997514834,
-        "adx": 13.43489119310352,
-        "atr": 0.5167057900404379,
-        "atrPct": 0.8516660458883104,
-        "ema9": 60.19657111982029,
-        "ema21": 60.18270491914082,
-        "ema50": 60.17360336115992,
-        "ema200": 59.830679564551936,
-        "macdHist": 0.07577106311974459,
-        "volumeRatio": 0.6805318691425059
+        "rsi": 55.47066455970465,
+        "adx": 14.266866816182779,
+        "atr": 0.506700400596092,
+        "atrPct": 0.8347617802242042,
+        "ema9": 60.41940551668499,
+        "ema21": 60.29397100755438,
+        "ema50": 60.22387607477166,
+        "ema200": 59.8508637272967,
+        "macdHist": 0.11417798263158888,
+        "volumeRatio": 0.854784825588804
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -303,15 +301,15 @@
     },
     {
       "symbol": "BNBUSDT",
-      "price": 463.6,
-      "change24hPct": -2.215,
-      "spreadPct": 0.021567993098234855,
+      "price": 463.5,
+      "change24hPct": -2.298,
+      "spreadPct": 0.021572645885022702,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2027-01-01T09:59:59.999Z",
+      "lastClosedCandleAt": "2027-01-01T11:59:59.999Z",
       "newClosedCandles": 2,
       "signal": "WAIT",
       "rawSignal": "WAIT",
@@ -367,31 +365,35 @@
         "bear"
       ],
       "blockedBy": [
-        "Sulkuhinta 463,80 on EMA 200:n (461,32) yläpuolella",
-        "EMA 50 = 464,58 on EMA 200:n (461,32) yläpuolella"
+        "EMA 9 = 463,57 on EMA 21:n (464,31) alapuolella",
+        "RSI (14) = 45,7; vaadittu alue 50–68; ehto ei täyty",
+        "ADX (14) = 18,3; vähintään 18; DI+ 19,6 / DI− 19,9; ehto ei täyty",
+        "4 h: Ei vahvistusta, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 1.716,
-      "resistanceDistanceAtr": 5.67,
-      "passed": 13,
+      "supportDistanceAtr": 1.786,
+      "resistanceDistanceAtr": 6.073,
+      "passed": 11,
       "total": 15,
-      "failedGateCount": 2,
+      "failedGateCount": 4,
       "nearMiss": false,
       "nearMissDirection": null,
       "blockingCheckNames": [
-        "Hinta EMA 200:n alapuolella",
-        "EMA 50 EMA 200:n alapuolella"
+        "EMA 9 EMA 21:n yläpuolella",
+        "RSI 50–68 (ei ylikuumentunut)",
+        "ADX vähintään 18 ja ostajien suunta vahvempi",
+        "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
-        "rsi": 47.34838548258922,
-        "adx": 20.762780304346,
-        "atr": 2.680600158742802,
-        "atrPct": 0.5779646741575684,
-        "ema9": 463.55829791897804,
-        "ema21": 464.45633371002526,
-        "ema50": 464.5777257621965,
-        "ema200": 461.3199330209894,
-        "macdHist": -0.017292693374513002,
-        "volumeRatio": 1.1962764631328773
+        "rsi": 45.69185254081892,
+        "adx": 18.272936585173472,
+        "atr": 2.5194970756506776,
+        "atrPct": 0.5439328747086956,
+        "ema9": 463.57331066814595,
+        "ema21": 464.3126724876241,
+        "ema50": 464.50569764574493,
+        "ema200": 461.3927233214801,
+        "macdHist": 0.058455832041983014,
+        "volumeRatio": 0.5991724954004066
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -399,15 +401,15 @@
     },
     {
       "symbol": "XRPUSDT",
-      "price": 0.7487,
-      "change24hPct": -1.5,
-      "spreadPct": 0.013357376611232083,
+      "price": 0.7494,
+      "change24hPct": -1.226,
+      "spreadPct": 0.01334489891238927,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2027-01-01T09:59:59.999Z",
+      "lastClosedCandleAt": "2027-01-01T11:59:59.999Z",
       "newClosedCandles": 2,
       "signal": "WAIT",
       "rawSignal": "WAIT",
@@ -457,41 +459,39 @@
           }
         }
       },
-      "trendBias": "bear",
+      "trendBias": "neutral",
       "higherBias": [
         "bear",
         "bear"
       ],
       "blockedBy": [
-        "MACD-histogrammi +0,00; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
-        "RSI (14) = 53,0; vaadittu alue 32–50; ehto ei täyty",
-        "ADX (14) = 23,4; vähintään 18; DI+ 24,2 / DI− 21,7; ehto ei täyty",
-        "Volyymi 0,42× (vaatimus ≥ 0,50× ei täyty)"
+        "Sulkuhinta 0,75 on EMA 200:n (0,77) alapuolella",
+        "EMA 50 = 0,75 on EMA 200:n (0,77) alapuolella",
+        "4 h: LASKU, 1 d: LASKU; vahvistus vaatii 4 h ja 1 d: NOUSU. Vahvistus puuttuu: vaaditaan 4 h ja 1 d nousua."
       ],
-      "supportDistanceAtr": 3.476,
-      "resistanceDistanceAtr": 4.812,
-      "passed": 11,
+      "supportDistanceAtr": 3.794,
+      "resistanceDistanceAtr": 4.66,
+      "passed": 12,
       "total": 15,
-      "failedGateCount": 4,
+      "failedGateCount": 3,
       "nearMiss": false,
       "nearMissDirection": null,
       "blockingCheckNames": [
-        "MACD-histogrammi negatiivinen (laskupainotteinen)",
-        "RSI 32–50 (ei ylikuumentunut)",
-        "ADX vähintään 18 ja myyjien suunta vahvempi",
-        "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo"
+        "Hinta EMA 200:n yläpuolella",
+        "EMA 50 EMA 200:n yläpuolella",
+        "Suurempi aikaväli vahvistaa samaa suuntaa"
       ],
       "indicators": {
-        "rsi": 52.99773572216213,
-        "adx": 23.40198692025238,
-        "atr": 0.004717416057061734,
-        "atrPct": 0.6310080333148387,
-        "ema9": 0.7432168873962421,
-        "ema21": 0.7446771554097373,
-        "ema50": 0.749791101840613,
-        "ema200": 0.7668977810951012,
-        "macdHist": 0.0011078938968328888,
-        "volumeRatio": 0.41876096563589704
+        "rsi": 55.22820870668068,
+        "adx": 21.93697797859795,
+        "atr": 0.004506853641037928,
+        "atrPct": 0.6013146952685695,
+        "ema9": 0.7456868079335951,
+        "ema21": 0.7456216160411052,
+        "ema50": 0.749817699157783,
+        "ema200": 0.7665533586402231,
+        "macdHist": 0.0016322497807420289,
+        "volumeRatio": 0.6709266849596871
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -499,15 +499,15 @@
     },
     {
       "symbol": "DOGEUSDT",
-      "price": 0.04658,
-      "change24hPct": -3.019,
-      "spreadPct": 0.02147074610843384,
+      "price": 0.04659,
+      "change24hPct": -2.755,
+      "spreadPct": 0.021466137168608183,
       "timeframe": "1h",
       "confirmations": [
         "4h",
         "1d"
       ],
-      "lastClosedCandleAt": "2027-01-01T09:59:59.999Z",
+      "lastClosedCandleAt": "2027-01-01T11:59:59.999Z",
       "newClosedCandles": 2,
       "signal": "WAIT",
       "rawSignal": "WAIT",
@@ -564,30 +564,32 @@
       ],
       "blockedBy": [
         "MACD-histogrammi +0,00; vaaditaan < 0 (laskusuunnan ehto); ehto ei täyty",
-        "ADX (14) = 18,5; vähintään 18; DI+ 22,7 / DI− 21,0; ehto ei täyty"
+        "RSI (14) = 50,2; vaadittu alue 32–50; ehto ei täyty",
+        "ADX (14) = 17,0; vähintään 18; DI+ 22,7 / DI− 19,2; ehto ei täyty"
       ],
-      "supportDistanceAtr": 2.153,
-      "resistanceDistanceAtr": 4.872,
-      "passed": 13,
+      "supportDistanceAtr": 2.305,
+      "resistanceDistanceAtr": 5.123,
+      "passed": 12,
       "total": 15,
-      "failedGateCount": 2,
-      "nearMiss": true,
-      "nearMissDirection": "SELL",
+      "failedGateCount": 3,
+      "nearMiss": false,
+      "nearMissDirection": null,
       "blockingCheckNames": [
         "MACD-histogrammi negatiivinen (laskupainotteinen)",
+        "RSI 32–50 (ei ylikuumentunut)",
         "ADX vähintään 18 ja myyjien suunta vahvempi"
       ],
       "indicators": {
-        "rsi": 49.47730163417408,
-        "adx": 18.507631498517437,
-        "atr": 0.0003715156133509737,
-        "atrPct": 0.7989583082816639,
-        "ema9": 0.04632106315932288,
-        "ema21": 0.04645411483019195,
-        "ema50": 0.04669640543946882,
-        "ema200": 0.04753116221762262,
-        "macdHist": 0.00005545599898253427,
-        "volumeRatio": 0.7162988303428527
+        "rsi": 50.20918080896409,
+        "adx": 16.96886439554158,
+        "atr": 0.000351357850287319,
+        "atrPct": 0.7547966708642728,
+        "ema9": 0.04642908042196665,
+        "ema21": 0.04648397919850574,
+        "ema50": 0.046691176263964976,
+        "ema200": 0.047516240996438086,
+        "macdHist": 0.00008142209390285383,
+        "volumeRatio": 0.9934210055635843
       },
       "action": "NO_ACTION",
       "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta.",
@@ -598,25 +600,28 @@
   "nearMissSummary": {
     "nearMissCount": 2,
     "nearMissSymbols": [
-      "SOLUSDT",
-      "DOGEUSDT"
+      "ETHUSDT",
+      "SOLUSDT"
     ],
     "mostCommonBlockingConditions": [
       {
         "name": "Suurempi aikaväli vahvistaa samaa suuntaa",
-        "count": 3,
+        "count": 5,
         "symbols": [
           "BTCUSDT",
           "ETHUSDT",
-          "SOLUSDT"
+          "SOLUSDT",
+          "BNBUSDT",
+          "XRPUSDT"
         ]
       },
       {
-        "name": "ADX vähintään 18 ja myyjien suunta vahvempi",
-        "count": 2,
+        "name": "ADX vähintään 18 ja ostajien suunta vahvempi",
+        "count": 3,
         "symbols": [
-          "XRPUSDT",
-          "DOGEUSDT"
+          "BTCUSDT",
+          "SOLUSDT",
+          "BNBUSDT"
         ]
       },
       {
@@ -624,58 +629,50 @@
         "count": 2,
         "symbols": [
           "BTCUSDT",
-          "ETHUSDT"
+          "BNBUSDT"
         ]
       },
       {
-        "name": "MACD-histogrammi negatiivinen (laskupainotteinen)",
+        "name": "RSI 50–68 (ei ylikuumentunut)",
         "count": 2,
         "symbols": [
-          "XRPUSDT",
+          "BTCUSDT",
+          "BNBUSDT"
+        ]
+      },
+      {
+        "name": "ADX vähintään 18 ja myyjien suunta vahvempi",
+        "count": 1,
+        "symbols": [
           "DOGEUSDT"
         ]
       },
       {
-        "name": "Volyymi vähintään 0,5× edeltävän 20 kynttilän keskiarvo",
-        "count": 2,
+        "name": "EMA 50 EMA 200:n yläpuolella",
+        "count": 1,
         "symbols": [
-          "BTCUSDT",
           "XRPUSDT"
         ]
       },
       {
-        "name": "ADX vähintään 18 ja ostajien suunta vahvempi",
+        "name": "Hinta EMA 200:n yläpuolella",
         "count": 1,
         "symbols": [
-          "SOLUSDT"
+          "XRPUSDT"
         ]
       },
       {
-        "name": "EMA 50 EMA 200:n alapuolella",
+        "name": "MACD-histogrammi negatiivinen (laskupainotteinen)",
         "count": 1,
         "symbols": [
-          "BNBUSDT"
-        ]
-      },
-      {
-        "name": "Hinta EMA 200:n alapuolella",
-        "count": 1,
-        "symbols": [
-          "BNBUSDT"
+          "DOGEUSDT"
         ]
       },
       {
         "name": "RSI 32–50 (ei ylikuumentunut)",
         "count": 1,
         "symbols": [
-          "XRPUSDT"
-        ]
-      },
-      {
-        "name": "RSI 50–68 (ei ylikuumentunut)",
-        "count": 1,
-        "symbols": [
-          "BTCUSDT"
+          "DOGEUSDT"
         ]
       }
     ]
@@ -983,14 +980,14 @@
       },
       "startedAt": "2026-12-31T18:01:33.539Z",
       "initialCash": 1000,
-      "cash": 539.8180674454075,
-      "equity": 1003.6295438485579,
-      "totalReturnPct": 0.3629543848557887,
-      "realizedPnl": 2.982438929270586,
-      "unrealizedPnl": 0.6471049192874432,
+      "cash": 674.3503851659525,
+      "equity": 1003.140984179484,
+      "totalReturnPct": 0.31409841794840077,
+      "realizedPnl": 2.578235873627051,
+      "unrealizedPnl": 0.5627483058569851,
       "peakEquity": 1003.6295438485579,
-      "drawdownPct": 0,
-      "openPositions": 3,
+      "drawdownPct": 0.048679283314083104,
+      "openPositions": 2,
       "positions": {
         "BTCUSDT": {
           "qty": 0.0040543774841218135,
@@ -1001,7 +998,7 @@
           "entryFee": 0.1998001998001998,
           "stop": 48776.67664258851,
           "target": 49973.710036117234,
-          "lastPrice": 49545.33
+          "lastPrice": 49481.48
         },
         "BNBUSDT": {
           "qty": 0.27653506066991945,
@@ -1012,39 +1009,28 @@
           "entryFee": 0.1280997509567178,
           "stop": 460.03433354370657,
           "target": 467.1984996844401,
-          "lastPrice": 463.6
-        },
-        "DOGEUSDT": {
-          "qty": 2892.5365367366,
-          "entry": 0.04660329,
-          "entryTime": "2027-01-01T10:14:34.444Z",
-          "entryCandleTime": 1798797599999,
-          "costBasis": 134.93652077618853,
-          "entryFee": 0.13480171905713142,
-          "stop": 0.046208484386649026,
-          "target": 0.047137273420026465,
-          "lastPrice": 0.04658
+          "lastPrice": 463.5
         }
       },
-      "closedTrades": 2,
+      "closedTrades": 3,
       "wins": 2,
-      "losses": 0,
-      "winRatePct": 100,
+      "losses": 1,
+      "winRatePct": 66.66666666666666,
       "grossWin": 2.982438929270586,
-      "grossLoss": 0,
-      "profitFactor": null,
+      "grossLoss": 0.404203055643535,
+      "profitFactor": 7.37856601435687,
       "signals": [
         {
           "symbol": "BTCUSDT",
-          "signal": "WAIT",
+          "signal": "BUY",
           "action": "HOLD",
-          "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta."
+          "reason": "Nousuehdot täyttyivät kaikilla suodattimilla. Spot-osto, ei automaattista toimeksiantoa."
         },
         {
           "symbol": "ETHUSDT",
           "signal": "SELL",
-          "action": "PAPER_SELL",
-          "reason": "Take-profit"
+          "action": "NO_ACTION",
+          "reason": "Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta."
         },
         {
           "symbol": "SOLUSDT",
@@ -1060,61 +1046,49 @@
         },
         {
           "symbol": "XRPUSDT",
-          "signal": "WAIT",
+          "signal": "SELL",
           "action": "NO_ACTION",
-          "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta."
+          "reason": "Laskuehdot vahvistuivat. Spot-käytössä tämä tarkoittaa omistuksen vähentämistä tai ostamisen välttämistä, ei shorttausta."
         },
         {
           "symbol": "DOGEUSDT",
-          "signal": "BUY",
-          "action": "PAPER_BUY",
-          "reason": "Virtual purchase; estimated fee and slippage applied"
+          "signal": "SELL",
+          "action": "PAPER_SELL",
+          "reason": "Confirmed bearish signal"
         }
       ],
       "newTrades": [
         {
-          "symbol": "ETHUSDT",
-          "side": "PAPER_SELL",
-          "entryTime": "2026-12-31T20:14:34.456Z",
-          "exitTime": "2027-01-01T09:59:59.999Z",
-          "entry": 1588.8440249999999,
-          "exit": 1611.0826403162534,
-          "qty": 0.10060000957528589,
-          "costBasis": 159.9975618527644,
-          "proceeds": 161.91285411334957,
-          "fee": 0.16207492904239199,
-          "pnl": 1.9152922605851757,
-          "returnPct": 1.1970759044114045,
-          "reason": "Take-profit"
-        },
-        {
           "symbol": "DOGEUSDT",
-          "side": "PAPER_BUY",
+          "side": "PAPER_SELL",
           "entryTime": "2027-01-01T10:14:34.444Z",
+          "exitTime": "2027-01-01T12:14:42.846Z",
           "entry": 0.04660329,
+          "exit": 0.04655671000000001,
           "qty": 2892.5365367366,
           "costBasis": 134.93652077618853,
-          "fee": 0.13480171905713142,
-          "stop": 0.046208484386649026,
-          "target": 0.047137273420026465,
-          "reason": "Simulated only; no exchange order"
+          "proceeds": 134.532317720545,
+          "fee": 0.13466698470525026,
+          "pnl": -0.404203055643535,
+          "returnPct": -0.2995505244380529,
+          "reason": "Confirmed bearish signal"
         }
       ],
       "closedTradesThisCycle": [
         {
-          "symbol": "ETHUSDT",
+          "symbol": "DOGEUSDT",
           "side": "PAPER_SELL",
-          "entryTime": "2026-12-31T20:14:34.456Z",
-          "exitTime": "2027-01-01T09:59:59.999Z",
-          "entry": 1588.8440249999999,
-          "exit": 1611.0826403162534,
-          "qty": 0.10060000957528589,
-          "costBasis": 159.9975618527644,
-          "proceeds": 161.91285411334957,
-          "fee": 0.16207492904239199,
-          "pnl": 1.9152922605851757,
-          "returnPct": 1.1970759044114045,
-          "reason": "Take-profit"
+          "entryTime": "2027-01-01T10:14:34.444Z",
+          "exitTime": "2027-01-01T12:14:42.846Z",
+          "entry": 0.04660329,
+          "exit": 0.04655671000000001,
+          "qty": 2892.5365367366,
+          "costBasis": 134.93652077618853,
+          "proceeds": 134.532317720545,
+          "fee": 0.13466698470525026,
+          "pnl": -0.404203055643535,
+          "returnPct": -0.2995505244380529,
+          "reason": "Confirmed bearish signal"
         }
       ]
     },
@@ -1133,15 +1107,27 @@
       },
       "startedAt": "2026-12-31T18:01:33.539Z",
       "initialCash": 1000,
-      "cash": 1000,
-      "equity": 1000,
-      "totalReturnPct": 0,
+      "cash": 800.0005181192698,
+      "equity": 999.7003504016603,
+      "totalReturnPct": -0.02996495983396699,
       "realizedPnl": 0,
-      "unrealizedPnl": 0,
+      "unrealizedPnl": -0.2996495983397267,
       "peakEquity": 1000,
-      "drawdownPct": 0,
-      "openPositions": 0,
-      "positions": {},
+      "drawdownPct": 0.02996495983396699,
+      "openPositions": 1,
+      "positions": {
+        "ETHUSDT": {
+          "qty": 0.12359345472922705,
+          "entry": 1616.5878899999998,
+          "entryTime": "2027-01-01T12:14:42.846Z",
+          "entryCandleTime": 1798804799999,
+          "costBasis": 199.9994818807302,
+          "entryFee": 0.19979968219853167,
+          "stop": 1598.572999637645,
+          "target": 1644.4583339372584,
+          "lastPrice": 1615.78
+        }
+      },
       "closedTrades": 0,
       "wins": 0,
       "losses": 0,
@@ -1158,9 +1144,9 @@
         },
         {
           "symbol": "ETHUSDT",
-          "signal": "WAIT",
-          "action": "NO_ACTION",
-          "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta."
+          "signal": "BUY",
+          "action": "PAPER_BUY",
+          "reason": "Virtual purchase; estimated fee and slippage applied"
         },
         {
           "symbol": "SOLUSDT",
@@ -1187,7 +1173,20 @@
           "reason": "ODOTA: kaikki vaaditut ehdot eivät täyty. Signaalia ei pakoteta."
         }
       ],
-      "newTrades": [],
+      "newTrades": [
+        {
+          "symbol": "ETHUSDT",
+          "side": "PAPER_BUY",
+          "entryTime": "2027-01-01T12:14:42.846Z",
+          "entry": 1616.5878899999998,
+          "qty": 0.12359345472922705,
+          "costBasis": 199.9994818807302,
+          "fee": 0.19979968219853167,
+          "stop": 1598.572999637645,
+          "target": 1644.4583339372584,
+          "reason": "Simulated only; no exchange order"
+        }
+      ],
       "closedTradesThisCycle": []
     }
   ],
