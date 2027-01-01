@@ -2091,23 +2091,50 @@
         "mean-reversion": 6,
         "loose-no-confirmation": 1
       }
+    },
+    {
+      "at": "2027-01-01T20:14:45.148Z",
+      "errors": 0,
+      "signals": {
+        "WAIT": 6
+      },
+      "nearMisses": 3,
+      "equity": 1000,
+      "realizedPnl": 0,
+      "closedTrades": 0,
+      "shadowEquity": {
+        "strict": 1000,
+        "either-confirmation": 1000,
+        "trend": 1000,
+        "rsi-dip": 1000,
+        "mean-reversion": 997.1027317487972,
+        "loose-no-confirmation": 996.4804214437344
+      },
+      "shadowClosedTrades": {
+        "strict": 0,
+        "either-confirmation": 0,
+        "trend": 0,
+        "rsi-dip": 0,
+        "mean-reversion": 7,
+        "loose-no-confirmation": 1
+      }
     }
   ],
-  "lastCycleAt": "2027-01-01T18:14:41.623Z",
+  "lastCycleAt": "2027-01-01T20:14:45.148Z",
   "lastCandleTimeBySymbol": {
-    "BTCUSDT": 1798826399999,
-    "ETHUSDT": 1798826399999,
-    "SOLUSDT": 1798826399999,
-    "BNBUSDT": 1798826399999,
-    "XRPUSDT": 1798826399999,
-    "DOGEUSDT": 1798826399999
+    "BTCUSDT": 1798833599999,
+    "ETHUSDT": 1798833599999,
+    "SOLUSDT": 1798833599999,
+    "BNBUSDT": 1798833599999,
+    "XRPUSDT": 1798833599999,
+    "DOGEUSDT": 1798833599999
   },
   "stats": {
-    "cycles": 185,
+    "cycles": 186,
     "signals": {
       "BUY": 0,
       "SELL": 42,
-      "WAIT": 1067
+      "WAIT": 1073
     },
     "errors": 1,
     "closedTrades": 0,
@@ -2125,22 +2152,22 @@
       "positions": {},
       "trades": [],
       "lastCandleTimeBySymbol": {
-        "BTCUSDT": 1798826399999,
-        "ETHUSDT": 1798826399999,
-        "SOLUSDT": 1798826399999,
-        "BNBUSDT": 1798826399999,
-        "XRPUSDT": 1798826399999,
-        "DOGEUSDT": 1798826399999
+        "BTCUSDT": 1798833599999,
+        "ETHUSDT": 1798833599999,
+        "SOLUSDT": 1798833599999,
+        "BNBUSDT": 1798833599999,
+        "XRPUSDT": 1798833599999,
+        "DOGEUSDT": 1798833599999
       },
       "realizedPnlTotal": 0,
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 12,
+        "cycles": 13,
         "signals": {
           "BUY": 0,
           "SELL": 3,
-          "WAIT": 69
+          "WAIT": 75
         },
         "errors": 0,
         "closedTrades": 0,
@@ -2155,22 +2182,22 @@
       "positions": {},
       "trades": [],
       "lastCandleTimeBySymbol": {
-        "BTCUSDT": 1798826399999,
-        "ETHUSDT": 1798826399999,
-        "SOLUSDT": 1798826399999,
-        "BNBUSDT": 1798826399999,
-        "XRPUSDT": 1798826399999,
-        "DOGEUSDT": 1798826399999
+        "BTCUSDT": 1798833599999,
+        "ETHUSDT": 1798833599999,
+        "SOLUSDT": 1798833599999,
+        "BNBUSDT": 1798833599999,
+        "XRPUSDT": 1798833599999,
+        "DOGEUSDT": 1798833599999
       },
       "realizedPnlTotal": 0,
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 12,
+        "cycles": 13,
         "signals": {
           "BUY": 0,
           "SELL": 3,
-          "WAIT": 69
+          "WAIT": 75
         },
         "errors": 0,
         "closedTrades": 0,
@@ -2185,22 +2212,22 @@
       "positions": {},
       "trades": [],
       "lastCandleTimeBySymbol": {
-        "BTCUSDT": 1798826399999,
-        "ETHUSDT": 1798826399999,
-        "SOLUSDT": 1798826399999,
-        "BNBUSDT": 1798826399999,
-        "XRPUSDT": 1798826399999,
-        "DOGEUSDT": 1798826399999
+        "BTCUSDT": 1798833599999,
+        "ETHUSDT": 1798833599999,
+        "SOLUSDT": 1798833599999,
+        "BNBUSDT": 1798833599999,
+        "XRPUSDT": 1798833599999,
+        "DOGEUSDT": 1798833599999
       },
       "realizedPnlTotal": 0,
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 12,
+        "cycles": 13,
         "signals": {
           "BUY": 0,
           "SELL": 3,
-          "WAIT": 69
+          "WAIT": 75
         },
         "errors": 0,
         "closedTrades": 0,
@@ -2215,22 +2242,22 @@
       "positions": {},
       "trades": [],
       "lastCandleTimeBySymbol": {
-        "BTCUSDT": 1798826399999,
-        "ETHUSDT": 1798826399999,
-        "SOLUSDT": 1798826399999,
-        "BNBUSDT": 1798826399999,
-        "XRPUSDT": 1798826399999,
-        "DOGEUSDT": 1798826399999
+        "BTCUSDT": 1798833599999,
+        "ETHUSDT": 1798833599999,
+        "SOLUSDT": 1798833599999,
+        "BNBUSDT": 1798833599999,
+        "XRPUSDT": 1798833599999,
+        "DOGEUSDT": 1798833599999
       },
       "realizedPnlTotal": 0,
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 12,
+        "cycles": 13,
         "signals": {
           "BUY": 0,
           "SELL": 7,
-          "WAIT": 65
+          "WAIT": 71
         },
         "errors": 0,
         "closedTrades": 0,
@@ -2240,20 +2267,9 @@
       }
     },
     "mean-reversion": {
-      "cash": 711.1874162066543,
+      "cash": 869.3820970012359,
       "initialCash": 1000,
       "positions": {
-        "DOGEUSDT": {
-          "qty": 3444.8283585959125,
-          "entry": 0.046393184999999997,
-          "entryTime": "2027-01-01T16:14:35.266Z",
-          "entryCandleTime": 1798819199999,
-          "costBasis": 159.9763758929201,
-          "entryFee": 0.15981655933358652,
-          "stop": 0.04599133351827218,
-          "target": 0.04693799972259174,
-          "lastPrice": 0.04622
-        },
         "BTCUSDT": {
           "qty": 0.002603494820709162,
           "entry": 49114.915185,
@@ -2263,7 +2279,7 @@
           "entryFee": 0.12787042730371728,
           "stop": 48770.84511233189,
           "target": 49569.657331502174,
-          "lastPrice": 49090.37
+          "lastPrice": 49057.38
         }
       },
       "trades": [
@@ -2452,31 +2468,46 @@
           "pnl": -0.7706790603434968,
           "returnPct": -0.3854066703804209,
           "reason": "Confirmed bearish signal"
+        },
+        {
+          "symbol": "DOGEUSDT",
+          "side": "PAPER_SELL",
+          "entryTime": "2027-01-01T16:14:35.266Z",
+          "exitTime": "2027-01-01T19:59:59.999Z",
+          "entry": 0.046393184999999997,
+          "exit": 0.045968337851513046,
+          "qty": 3444.8283585959125,
+          "costBasis": 159.9763758929201,
+          "proceeds": 158.19468079458164,
+          "fee": 0.15835303382841004,
+          "pnl": -1.7816950983384459,
+          "returnPct": -1.1137238785375538,
+          "reason": "Stop-loss"
         }
       ],
       "lastCandleTimeBySymbol": {
-        "BTCUSDT": 1798826399999,
-        "ETHUSDT": 1798826399999,
-        "SOLUSDT": 1798826399999,
-        "BNBUSDT": 1798826399999,
-        "XRPUSDT": 1798826399999,
-        "DOGEUSDT": 1798826399999
+        "BTCUSDT": 1798833599999,
+        "ETHUSDT": 1798833599999,
+        "SOLUSDT": 1798833599999,
+        "BNBUSDT": 1798833599999,
+        "XRPUSDT": 1798833599999,
+        "DOGEUSDT": 1798833599999
       },
-      "realizedPnlTotal": -0.8379101694045232,
+      "realizedPnlTotal": -2.619605267742969,
       "peakEquity": 1003.6295438485579,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 12,
+        "cycles": 13,
         "signals": {
-          "BUY": 30,
-          "SELL": 18,
-          "WAIT": 24
+          "BUY": 32,
+          "SELL": 21,
+          "WAIT": 25
         },
         "errors": 0,
-        "closedTrades": 6,
+        "closedTrades": 7,
         "wins": 2,
         "grossWin": 2.982438929270586,
-        "grossLoss": 3.820349098675109
+        "grossLoss": 5.602044197013555
       }
     },
     "loose-no-confirmation": {
@@ -2492,7 +2523,7 @@
           "entryFee": 0.1992557106945073,
           "stop": 1596.5880782684326,
           "target": 1646.0065362192788,
-          "lastPrice": 1615.12
+          "lastPrice": 1611.08
         }
       },
       "trades": [
@@ -2537,22 +2568,22 @@
         }
       ],
       "lastCandleTimeBySymbol": {
-        "BTCUSDT": 1798826399999,
-        "ETHUSDT": 1798826399999,
-        "SOLUSDT": 1798826399999,
-        "BNBUSDT": 1798826399999,
-        "XRPUSDT": 1798826399999,
-        "DOGEUSDT": 1798826399999
+        "BTCUSDT": 1798833599999,
+        "ETHUSDT": 1798833599999,
+        "SOLUSDT": 1798833599999,
+        "BNBUSDT": 1798833599999,
+        "XRPUSDT": 1798833599999,
+        "DOGEUSDT": 1798833599999
       },
       "realizedPnlTotal": -2.7225831715635422,
       "peakEquity": 1000,
       "startedAt": "2026-12-31T18:01:33.539Z",
       "stats": {
-        "cycles": 12,
+        "cycles": 13,
         "signals": {
-          "BUY": 4,
+          "BUY": 5,
           "SELL": 3,
-          "WAIT": 65
+          "WAIT": 70
         },
         "errors": 0,
         "closedTrades": 1,
